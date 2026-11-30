@@ -1,0 +1,14 @@
+services:
+  saathi-parchee:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: saathi-parchee-wispr
+    ports:
+      - "3000:3000"
+    volumes:
+      - saathi-data:/app/server/data
+    restart: unless-stopped
+
+volumes:
+  saathi-data:

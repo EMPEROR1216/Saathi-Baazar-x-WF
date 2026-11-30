@@ -1,0 +1,22 @@
+const CACHE_NAME = 'saathi-parchee-v1';
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/index.html', '/manifest.json']))
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET' || request.url.includes('/api/')) {
+    return;
+  }
+  event.respondWith(
+    fetch(request).catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+  );
+});
