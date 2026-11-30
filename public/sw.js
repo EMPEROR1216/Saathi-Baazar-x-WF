@@ -1,9 +1,11 @@
-const CACHE_NAME = 'saathi-parchee-v1';
+const CACHE_NAME = 'saathi-parchee-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/index.html', '/manifest.json']))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png']))
   );
 });
 

@@ -1,4 +1,4 @@
-import { ClipboardList, Globe, Home, Moon, ReceiptText, Sun, Users } from 'lucide-react';
+import { ClipboardList, Globe, Home, Moon, Sun, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ConfirmationModal } from './components/ConfirmationModal';
 import { SettlementModal } from './components/SettlementModal';
@@ -130,9 +130,11 @@ export function App() {
             onClick={() => setActiveTab('home')}
             className="flex items-center gap-3 text-left shrink-0 justify-self-start group"
           >
-            <div className="w-10 h-10 rounded-full bg-on-paper text-paper flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-sm">
-              <ReceiptText className="h-5 w-5" />
-            </div>
+            <img
+              src="/icon-192.png"
+              alt="Saathi Parchee"
+              className="w-10 h-10 rounded-xl object-cover transition-transform duration-200 group-hover:scale-105 shadow-sm border border-paper-border"
+            />
             <span className="font-headline text-lg sm:text-xl font-bold text-on-paper tracking-tight">
               {t.brandName}
             </span>
