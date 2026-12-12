@@ -20,7 +20,13 @@ export interface VoiceAnswer {
 }
 
 const QUESTION_CUES =
-  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|what\s+is|what\s+can\s+you|who\s+owes|hisab|status|baaki|pending\s+hai|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
+  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|what\s+is|what\s+can\s+you|who\s+owes|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
+
+const GREETING_CUES =
+  /^(?:hello|hi|hey|good\s+(?:morning|afternoon|evening)|namaste|namaskar|हॅलो|हेलो|नमस्कार|नमस्ते|हाय|ಹಲೋ|ನಮಸ್ಕಾರ)(?:\s+(?:saathi|sathi|saadi|sadi|साथी|ಸಾಥಿ))?[\s!.,?।]*$/i;
+
+const HINGLISH_QUERY_CUES =
+  /\b(kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|hisab|baaki|baki|vasooli|vasuli|hai|hain|hua|hui|abhi)\b/i;
 
 const HELP_CUES =
   /\b(what\s+can\s+you\s+do|what\s+all\s+can\s+you|how\s+to\s+use|help\s+me|capabilities|kya\s+kar\s+sakt|kaise\s+use)\b|काय\s+करू\s+शकतो|कसे\s+वापरायचे/i;
@@ -33,9 +39,16 @@ const INCIDENT_DECLARATION =
 
 const CLAUSE_SPLIT = /\b(?:and|aani|aur)\b|आणि|और|ಮತ್ತು|மற்றும்/i;
 
+export function isRepeatRequest(rawText: string): boolean {
+  return /\b(repeat|say\s+again|pardon|wapas\s+bolo|phir\s+se|parat\s+bola)\b|पुन्हा\s*सांगा|परत\s*बोला|फिर\s*से\s*बोलो|ಮತ್ತೊಮ್ಮೆ\s*ಹೇಳಿ/i.test(
+    rawText.trim()
+  );
+}
+
 export function isMemoryQuestion(rawText: string): boolean {
   const text = rawText.trim();
   if (!text) return false;
+  if (GREETING_CUES.test(text)) return true;
   if (!QUESTION_CUES.test(text)) return false;
   // If the speaker is clearly logging ONLY a new damage/shortage/scheme promise, treat as a new record.
   const clauses = text.split(CLAUSE_SPLIT).map((c) => c.trim()).filter(Boolean);
@@ -65,26 +78,69 @@ export function stripQuestionClauses(rawText: string): string {
   return nonQuestion.length > 0 ? nonQuestion.join(', ') : rawText.trim();
 }
 
-function findSupplierInQuery(text: string, suppliers: Supplier[]): Supplier | undefined {
+function findSuppliersInQuery(text: string, suppliers: Supplier[]): Supplier[] {
   const normalized = text
+    .replace(/(?:रमेश)\s*(?:डिस्ट्रीब्यूटर|डिस्टीब्यूटर)/g, 'Ramesh Distributor')
     .replace(/(?:शर्मा|शर्माजी)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Sharma')
     .replace(/(?:गुप्ता|गुप्ताजी)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Gupta')
     .replace(/(?:बालाजी)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Balaji')
-    .replace(/(?:पटेल)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Patel');
+    .replace(/(?:पटेल)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Patel')
+    .replace(/ಶರ್ಮಾ(?:ಜಿ|ದು|ರವರ)?/g, 'Sharma')
+    .replace(/(?:ಗುಪ್ತಾ|ಕುಪ್ತ)(?:ಜಿ|ದು|ರವರ)?/g, 'Gupta')
+    .replace(/ಬಾಲಾಜಿ(?:ದು|ರವರ)?/g, 'Balaji')
+    .replace(/ಪಟೇಲ್/g, 'Patel')
+    .replace(/சர்மா/g, 'Sharma')
+    .replace(/குப்தா/g, 'Gupta')
+    .replace(/பாலாஜி/g, 'Balaji')
+    .replace(/శర్మ/g, 'Sharma')
+    .replace(/గుప్తా/g, 'Gupta')
+    .replace(/బాలాజీ/g, 'Balaji')
+    .replace(/શર્મા/g, 'Sharma')
+    .replace(/ગુપ્તા/g, 'Gupta')
+    .replace(/બાલાજી/g, 'Balaji');
   const lower = normalized.toLowerCase();
+  const found: Supplier[] = [];
   for (const sup of suppliers) {
-    if (lower.includes(sup.name.toLowerCase())) return sup;
     const stem = sup.name
       .toLowerCase()
       .replace(/\b(distributors?|wholesalers?|wholesale|traders?|agencies|agency)\b/g, '')
       .trim();
-    if (stem.length >= 3 && lower.includes(stem)) return sup;
     const contact = sup.contactName.toLowerCase().trim();
-    if (contact && contact !== 'sales representative' && lower.includes(contact)) {
-      return sup;
+    const isContactUsedAsOwnDistributor =
+      contact && new RegExp(`\\b${contact}\\s+(?:distributors?|traders?|wholesale)\\b`, 'i').test(lower);
+    const matched =
+      lower.includes(sup.name.toLowerCase()) ||
+      (stem.length >= 3 && lower.includes(stem)) ||
+      (contact &&
+        contact !== 'sales representative' &&
+        !isContactUsedAsOwnDistributor &&
+        lower.includes(contact));
+    if (matched && !found.some((s) => s.id === sup.id)) {
+      found.push(sup);
     }
   }
-  return undefined;
+
+  // Also detect any explicitly named "<Name> Distributor/Traders/Wholesale" not yet in suppliers
+  const explicitMatches = normalized.matchAll(
+    /\b([a-z][a-z.'-]{2,})\s+(distributors?|wholesalers?|wholesale|traders?|agencies|agency)\b/gi
+  );
+  for (const m of explicitMatches) {
+    const full = `${m[1]} ${m[2]}`;
+    const stem = m[1].toLowerCase();
+    if (!found.some((s) => s.name.toLowerCase().includes(stem))) {
+      found.push({
+        id: `query-${stem}`,
+        name: full.replace(/\b\w/g, (c) => c.toUpperCase()),
+        contactName: '',
+        createdAt: '',
+      });
+    }
+  }
+  return found;
+}
+
+function findSupplierInQuery(text: string, suppliers: Supplier[]): Supplier | undefined {
+  return findSuppliersInQuery(text, suppliers)[0];
 }
 
 function formatRecoveredReply(
@@ -197,6 +253,8 @@ function formatSupplierZeroReply(
       return `${supplierName} का कोई हिसाब बाकी नहीं है। अब तक ${amt} वसूली हो चुकी है।`;
     case 'mwr-IN':
       return `${supplierName} रो कोई हिसाब बाकी कोनी। अब तक ${amt} वसूली हुई है।`;
+    case 'kn-IN':
+      return `${supplierName} ಕಡೆ ಯಾವುದೇ ಬಾಕಿ ಇಲ್ಲ. ಇದುವರೆಗೆ ${amt} ವಸೂಲಿ ಆಗಿದೆ.`;
     default:
       return `${supplierName} ka koi pending hisab nahi hai. Ab tak ${amt} recover ho chuka hai.`;
   }
@@ -223,6 +281,10 @@ function formatSupplierPendingReply(
       return `${supplierName} रा ${count} हिसाब बाकी है${
         amt ? `, कुल ${amt}` : ''
       }. ${first.productOrIssue}.`;
+    case 'kn-IN':
+      return `${supplierName} ರವರ ${count} ಬಾಕಿ ಇದೆ${
+        amt ? `, ಒಟ್ಟು ${amt}` : ''
+      }. ${first.productOrIssue}.`;
     default:
       return `${supplierName} ke ${count} ${count === 1 ? 'promise' : 'promises'} pending hain${
         amt ? `, total ${amt}` : ''
@@ -230,6 +292,17 @@ function formatSupplierPendingReply(
   }
 }
 
+function formatGreetingReply(lang: SpokenLangCode): string {
+  switch (lang) {
+    case 'mr-IN':
+      return 'नमस्कार! आज दुकानाचे काय काम करायचे? तुम्ही नवीन वचन नोंदवू शकता किंवा बाकी हिशोब विचारू शकता.';
+    case 'hi-IN':
+    case 'mwr-IN':
+      return 'नमस्ते! बताइए आज दुकान का क्या काम करना है? आप नया वादा लिखवा सकते हैं या बाकी हिसाब पूछ सकते हैं।';
+    default:
+      return 'Hello! How can I help at the counter today? You can log a supplier promise, check pending balances, or ask total recovery.';
+  }
+}
 function formatHelpReply(lang: SpokenLangCode): string {
   switch (lang) {
     case 'mr-IN':
@@ -237,7 +310,7 @@ function formatHelpReply(lang: SpokenLangCode): string {
     case 'hi-IN':
       return 'मैं 3 काम कर सकता हूँ: 1) बाकी या वसूली बताना, 2) नया वादा रिकॉर्ड करना, और 3) दोनों एक साथ करना।';
     default:
-      return 'I can do 3 things: 1) Tell you pending balances or total vasooli, 2) Log a new supplier promise, or 3) Do both in one sentence.';
+      return 'I can do 3 things: 1) Tell you pending balances or total recovery, 2) Log a new supplier promise, or 3) Do both in one sentence.';
   }
 }
 
@@ -249,14 +322,25 @@ export function answerShopQuestion(
   if (!isMemoryQuestion(rawText)) return null;
 
   const answerLang = detectSpokenLanguage(rawText, selectedLang);
+  const isEnglishOnly = answerLang === 'en-IN' && !HINGLISH_QUERY_CUES.test(rawText);
   const clauses = rawText
     .split(CLAUSE_SPLIT)
     .map((c) => c.trim())
     .filter(Boolean);
-  const questionClause = clauses.find((c) => QUESTION_CUES.test(c)) ?? rawText;
+  const questionClause = clauses.find((c) => QUESTION_CUES.test(c) || GREETING_CUES.test(c)) ?? rawText;
   const hasFollowUpPromise = clauses.some(
     (c) => c !== questionClause && (INCIDENT_DECLARATION.test(c) || /\d{2,}/.test(c))
   );
+
+  if (GREETING_CUES.test(questionClause)) {
+    return {
+      headline: 'Saathi Counter Assistant',
+      spokenText: formatGreetingReply(answerLang),
+      spokenFallback: formatGreetingReply('en-IN'),
+      answerLang,
+      hasFollowUpPromise,
+    };
+  }
 
   if (HELP_CUES.test(questionClause)) {
     return {
@@ -268,11 +352,50 @@ export function answerShopQuestion(
     };
   }
 
-  const matchedSupplier =
-    findSupplierInQuery(questionClause, snapshot.suppliers) ??
-    (!RECOVERED_CUES.test(questionClause)
-      ? findSupplierInQuery(rawText, snapshot.suppliers)
-      : undefined);
+  const matchedSuppliers = findSuppliersInQuery(
+    hasFollowUpPromise ? questionClause : rawText,
+    snapshot.suppliers
+  );
+  const resolvedSuppliers =
+    matchedSuppliers.length > 0
+      ? matchedSuppliers
+      : !RECOVERED_CUES.test(questionClause)
+        ? findSuppliersInQuery(rawText, snapshot.suppliers)
+        : [];
+
+  if (resolvedSuppliers.length >= 2) {
+    const breakdown = resolvedSuppliers.map((sup) => {
+      const pendingSum = snapshot.pendingCommitments
+        .filter(
+          (c) =>
+            c.supplierId === sup.id || c.supplierName.toLowerCase() === sup.name.toLowerCase()
+        )
+        .reduce((s, c) => s + (c.amountPromised ?? 0), 0);
+      return { name: sup.name, pendingSum };
+    });
+    const combinedTotal = breakdown.reduce((s, b) => s + b.pendingSum, 0);
+    const partsText = breakdown.map((b) => `${b.name} ${formatINR(b.pendingSum)}`).join(', ');
+    const englishMulti = `${partsText}. Combined pending total is ${formatINR(combinedTotal)}.`;
+    const localizedMulti =
+      answerLang === 'mr-IN'
+        ? `${partsText}. एकूण बाकी ${formatINR(combinedTotal)} आहे.`
+        : answerLang === 'hi-IN'
+          ? `${partsText}। कुल बाकी ${formatINR(combinedTotal)} है।`
+          : answerLang === 'kn-IN'
+            ? `${partsText}. ಒಟ್ಟು ಬಾಕಿ ${formatINR(combinedTotal)}.`
+            : englishMulti;
+    return {
+      headline: `${breakdown.map((b) => `${b.name} (${formatINR(b.pendingSum)})`).join(' + ')} = ${formatINR(
+        combinedTotal
+      )}`,
+      spokenText: isEnglishOnly ? englishMulti : localizedMulti,
+      spokenFallback: englishMulti,
+      answerLang,
+      hasFollowUpPromise,
+    };
+  }
+
+  const matchedSupplier = resolvedSuppliers[0];
 
   if (matchedSupplier) {
     const supplierPending = snapshot.pendingCommitments.filter(
@@ -289,10 +412,15 @@ export function answerShopQuestion(
     const recoveredSum = supplierSettled.reduce((s, c) => s + (c.amountRecovered ?? 0), 0);
 
     if (supplierPending.length === 0) {
+      const englishReply = `${matchedSupplier.name} has zero pending balance. ${formatINR(
+        recoveredSum
+      )} recovered so far.`;
       return {
         headline: `${matchedSupplier.name}: ₹0 pending`,
-        spokenText: formatSupplierZeroReply(answerLang, matchedSupplier.name, recoveredSum),
-        spokenFallback: formatSupplierZeroReply('en-IN', matchedSupplier.name, recoveredSum),
+        spokenText: isEnglishOnly
+          ? englishReply
+          : formatSupplierZeroReply(answerLang, matchedSupplier.name, recoveredSum),
+        spokenFallback: englishReply,
         answerLang,
         hasFollowUpPromise,
         matchedSupplierName: matchedSupplier.name,
@@ -300,24 +428,25 @@ export function answerShopQuestion(
     }
 
     const first = supplierPending[0];
+    const englishReply = `${matchedSupplier.name} has ${supplierPending.length} open ${
+      supplierPending.length === 1 ? 'promise' : 'promises'
+    }${pendingSum > 0 ? ` totaling ${formatINR(pendingSum)}` : ''}. ${
+      first.productOrIssue
+    }, due ${first.expectedSettlement.toLowerCase()}.`;
     return {
       headline: `${matchedSupplier.name}: ${
         pendingSum > 0 ? formatINR(pendingSum) : `${supplierPending.length} open`
       } pending`,
-      spokenText: formatSupplierPendingReply(
-        answerLang,
-        matchedSupplier.name,
-        supplierPending.length,
-        pendingSum,
-        first
-      ),
-      spokenFallback: formatSupplierPendingReply(
-        'en-IN',
-        matchedSupplier.name,
-        supplierPending.length,
-        pendingSum,
-        first
-      ),
+      spokenText: isEnglishOnly
+        ? englishReply
+        : formatSupplierPendingReply(
+            answerLang,
+            matchedSupplier.name,
+            supplierPending.length,
+            pendingSum,
+            first
+          ),
+      spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,
       matchedSupplierName: matchedSupplier.name,
@@ -325,28 +454,32 @@ export function answerShopQuestion(
   }
 
   if (RECOVERED_CUES.test(questionClause)) {
+    const englishReply = `Total recovered so far is ${formatINR(
+      snapshot.totalRecoveredAmount
+    )} across ${snapshot.settledCommitments.length} settled ${
+      snapshot.settledCommitments.length === 1 ? 'promise' : 'promises'
+    }.`;
     return {
       headline: `Total Recovered: ${formatINR(snapshot.totalRecoveredAmount)}`,
-      spokenText: formatRecoveredReply(
-        answerLang,
-        snapshot.totalRecoveredAmount,
-        snapshot.settledCommitments.length
-      ),
-      spokenFallback: formatRecoveredReply(
-        'en-IN',
-        snapshot.totalRecoveredAmount,
-        snapshot.settledCommitments.length
-      ),
+      spokenText: isEnglishOnly
+        ? englishReply
+        : formatRecoveredReply(
+            answerLang,
+            snapshot.totalRecoveredAmount,
+            snapshot.settledCommitments.length
+          ),
+      spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,
     };
   }
 
   if (snapshot.pendingCommitments.length === 0) {
+    const englishReply = 'All supplier accounts are settled. Nothing is pending right now.';
     return {
       headline: 'All Clear — ₹0 pending',
-      spokenText: formatAllClearReply(answerLang),
-      spokenFallback: formatAllClearReply('en-IN'),
+      spokenText: isEnglishOnly ? englishReply : formatAllClearReply(answerLang),
+      spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,
     };
@@ -355,26 +488,96 @@ export function answerShopQuestion(
   const topNames = Array.from(
     new Set(snapshot.pendingCommitments.map((c) => c.supplierName))
   ).slice(0, 3);
+  const englishTotalReply = `You have ${snapshot.pendingCommitments.length} open ${
+    snapshot.pendingCommitments.length === 1 ? 'promise' : 'promises'
+  } totaling ${formatINR(snapshot.totalPendingAmount)} from ${topNames.join(', ')}.`;
 
   return {
     headline: `Total Pending: ${formatINR(snapshot.totalPendingAmount)} (${
       snapshot.pendingCommitments.length
     } open)`,
-    spokenText: formatTotalPendingReply(
-      answerLang,
-      snapshot.pendingCommitments.length,
-      snapshot.totalPendingAmount,
-      topNames
-    ),
-    spokenFallback: formatTotalPendingReply(
-      'en-IN',
-      snapshot.pendingCommitments.length,
-      snapshot.totalPendingAmount,
-      topNames
-    ),
+    spokenText: isEnglishOnly
+      ? englishTotalReply
+      : formatTotalPendingReply(
+          answerLang,
+          snapshot.pendingCommitments.length,
+          snapshot.totalPendingAmount,
+          topNames
+        ),
+    spokenFallback: englishTotalReply,
     answerLang,
     hasFollowUpPromise,
   };
+}
+
+export type VoiceActionCommand =
+  | { type: 'navigate'; tab: 'home' | 'pending' | 'suppliers'; spokenReply: string }
+  | { type: 'remind_supplier'; supplierName: string; spokenReply: string }
+  | { type: 'settle_supplier'; supplierName: string; spokenReply: string }
+  | { type: 'before_you_pay'; supplierName?: string; spokenReply: string };
+
+export function parseVoiceCommand(
+  rawText: string,
+  snapshot: ShopMemorySnapshot
+): VoiceActionCommand | null {
+  const text = rawText.trim();
+  if (!text || /\d{2,}/.test(text)) return null;
+
+  const lower = text.toLowerCase();
+  const matchedSupplier = findSupplierInQuery(text, snapshot.suppliers);
+
+  if (/\b(?:remind|whatsapp|message|bhejo|yaad)\b/i.test(lower) && matchedSupplier) {
+    return {
+      type: 'remind_supplier',
+      supplierName: matchedSupplier.name,
+      spokenReply: `Opening WhatsApp reminder for ${matchedSupplier.name}.`,
+    };
+  }
+
+  if (
+    /\b(?:settle|clear\s+hisab|mark\s+settled|settled|hisab\s+clear)\b/i.test(lower) &&
+    matchedSupplier
+  ) {
+    return {
+      type: 'settle_supplier',
+      supplierName: matchedSupplier.name,
+      spokenReply: `Opening settlement for ${matchedSupplier.name}.`,
+    };
+  }
+
+  if (/\b(?:before\s+you\s+pay|bill\s+aaya|counter\s+check|pay\s+check)\b/i.test(lower)) {
+    const supName = matchedSupplier?.name;
+    const pendingForSup = supName
+      ? snapshot.pendingCommitments
+          .filter((c) => c.supplierName.toLowerCase() === supName.toLowerCase())
+          .reduce((s, c) => s + (c.amountPromised ?? 0), 0)
+      : snapshot.totalPendingAmount;
+    return {
+      type: 'before_you_pay',
+      supplierName: supName,
+      spokenReply: supName
+        ? `Deduct ${formatINR(pendingForSup)} from ${supName} before paying.`
+        : `Total ${formatINR(pendingForSup)} pending across open promises before paying.`,
+    };
+  }
+
+  if (/\b(?:open|show|go\s+to|dikhao)\s+(?:pending|ledger)\b/i.test(lower)) {
+    return {
+      type: 'navigate',
+      tab: 'pending',
+      spokenReply: 'Opening Pending ledger.',
+    };
+  }
+
+  if (/\b(?:open|show|go\s+to|dikhao)\s+(?:suppliers?|distributors?)\b/i.test(lower)) {
+    return {
+      type: 'navigate',
+      tab: 'suppliers',
+      spokenReply: 'Opening Suppliers list.',
+    };
+  }
+
+  return null;
 }
 
 export function getMissingFieldSpokenPrompt(drafts: CommitmentDraft[]): string | null {

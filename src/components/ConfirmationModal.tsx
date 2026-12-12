@@ -5,13 +5,17 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Mic,
+  Square,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { TranslationStrings } from '../i18n/translations';
 import { CommitmentDraft, CommitmentType, Supplier } from '../types';
 import { formatINR } from '../utils/format';
+import { parseTranscriptToDrafts } from '../utils/parser';
 import { DueDateCalendar } from './DueDateCalendar';
 import { ParcheeStepper } from './ParcheeStepper';
 
@@ -50,12 +54,56 @@ export function ConfirmationModal({
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [calendarIndex, setCalendarIndex] = useState<number | null>(null);
 
+  const {
+    isListening: isFixingByVoice,
+    isTranscribing: isFixingTranscribing,
+    transcript: fixTranscript,
+    startListening: startFixListening,
+    stopListening: stopFixListening,
+    resetTranscript: resetFixTranscript,
+  } = useSpeechRecognition('en-IN');
+
   useEffect(() => {
     setItems(drafts);
     const firstWithMissing = drafts.findIndex((d) => d.missingFields.length > 0);
     setActiveIndex(firstWithMissing >= 0 ? firstWithMissing : 0);
     setEditingIndex(firstWithMissing >= 0 ? firstWithMissing : null);
-  }, [drafts]);
+    resetFixTranscript();
+  }, [drafts, resetFixTranscript]);
+
+  // Apply voice-spoken corrections to the active draft when mic finishes
+  useEffect(() => {
+    if (isFixingByVoice || isFixingTranscribing) return;
+    const spoken = fixTranscript.trim();
+    if (!spoken || items.length === 0) return;
+
+    const current = items[activeIndex];
+    if (!current) return;
+
+    const parsed = parseTranscriptToDrafts(spoken, suppliers)[0];
+    const patch: Partial<CommitmentDraft> = {};
+    if (!current.supplierName && parsed?.supplierName) {
+      patch.supplierName = parsed.supplierName;
+      patch.supplierId = parsed.supplierId;
+    }
+    if (!current.amountPromised && parsed?.amountPromised) {
+      patch.amountPromised = parsed.amountPromised;
+    }
+    if (!current.quantity && parsed?.quantity) {
+      patch.quantity = parsed.quantity;
+    }
+    if (!current.productOrIssue && parsed?.productOrIssue) {
+      patch.productOrIssue = parsed.productOrIssue;
+    }
+    if (!current.commitmentText && parsed?.commitmentText) {
+      patch.commitmentText = parsed.commitmentText;
+    }
+    if (Object.keys(patch).length > 0) {
+      updateDraft(activeIndex, patch);
+    }
+    resetFixTranscript();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFixingByVoice, isFixingTranscribing, fixTranscript]);
 
   if (items.length === 0) return null;
 
@@ -211,10 +259,44 @@ export function ConfirmationModal({
                 </div>
 
                 {item.missingFields.length > 0 && (
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 space-y-1">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span>Requires Confirmation (Not Guessed)</span>
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                        <span>Requires Confirmation (Not Guessed)</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isFixingTranscribing}
+                        onClick={() => {
+                          if (isFixingByVoice) {
+                            stopFixListening();
+                          } else {
+                            resetFixTranscript();
+                            startFixListening();
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                          isFixingByVoice
+                            ? 'bg-action-orange text-white animate-pulse'
+                            : 'bg-paper-accent text-on-paper-accent hover:opacity-95'
+                        }`}
+                      >
+                        {isFixingTranscribing ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : isFixingByVoice ? (
+                          <Square className="h-3 w-3 fill-white" />
+                        ) : (
+                          <Mic className="h-3 w-3" />
+                        )}
+                        <span>
+                          {isFixingTranscribing
+                            ? 'Applying…'
+                            : isFixingByVoice
+                              ? 'Stop Mic'
+                              : 'Tap Mic to Fill by Voice'}
+                        </span>
+                      </button>
                     </div>
                     <ul className="list-disc list-inside text-xs text-amber-800 space-y-0.5">
                       {item.missingFields.map((field) => (

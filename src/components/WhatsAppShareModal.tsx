@@ -7,11 +7,14 @@ import {
   ExternalLink,
   Image as ImageIcon,
   MessageCircle,
+  Mic,
   Phone,
   Share2,
+  Square,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { TranslationStrings } from '../i18n/translations';
 import { Commitment, Supplier } from '../types';
 import {
@@ -60,6 +63,21 @@ export function WhatsAppShareModal({
   const [slipDataUrl, setSlipDataUrl] = useState<string | null>(null);
   const [slipShared, setSlipShared] = useState(false);
   const [batchSharing, setBatchSharing] = useState(false);
+
+  const {
+    isListening: isListeningPhone,
+    transcript: phoneTranscript,
+    startListening: startPhoneListening,
+    stopListening: stopPhoneListening,
+    resetTranscript: resetPhoneTranscript,
+  } = useSpeechRecognition('en-IN');
+
+  useEffect(() => {
+    const digits = phoneTranscript.replace(/\D/g, '');
+    if (digits.length >= 6) {
+      setPhoneInput(digits.slice(-10));
+    }
+  }, [phoneTranscript]);
 
   const commitmentsKey = commitments.map((c) => c.id).join('|');
 
@@ -334,9 +352,29 @@ export function WhatsAppShareModal({
                 type="tel"
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
-                placeholder="e.g. 9876543210 (10-digit mobile)"
+                placeholder="e.g. 9876543210 (or tap mic to speak digits)"
                 className="flex-1 rounded-xl border border-paper-border bg-paper px-3.5 py-2.5 text-sm text-on-paper focus:border-on-paper focus:outline-none"
               />
+              <button
+                type="button"
+                onClick={() => {
+                  if (isListeningPhone) {
+                    stopPhoneListening();
+                  } else {
+                    resetPhoneTranscript();
+                    startPhoneListening();
+                  }
+                }}
+                aria-label={isListeningPhone ? 'Stop speaking number' : 'Speak WhatsApp number'}
+                title="Speak 10-digit WhatsApp number"
+                className={`inline-flex items-center justify-center h-10 w-10 rounded-xl border transition ${
+                  isListeningPhone
+                    ? 'bg-action-orange text-white border-action-orange animate-pulse'
+                    : 'bg-paper text-on-paper border-paper-border hover:border-on-paper'
+                }`}
+              >
+                {isListeningPhone ? <Square className="h-4 w-4 fill-white" /> : <Mic className="h-4 w-4" />}
+              </button>
               {activeSupplier?.id &&
                 phoneInput.trim() &&
                 phoneInput.trim() !== (activeSupplier.phone || '') &&

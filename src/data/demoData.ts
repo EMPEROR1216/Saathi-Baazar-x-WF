@@ -94,4 +94,20 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     transcript:
       'Balaji distributor ke order mein 5 oil packets kam aaye hain. Suresh bhai ne bola agle bill mein 300 rupaye adjust kar denge.',
   },
+  {
+    id: 'scenario-batch',
+    title: '2 Suppliers in 1 Breath',
+    hindiTag: 'Sharma ₹500 + Gupta 2 free',
+    type: 'free_scheme',
+    transcript:
+      'Sharma ji will adjust ₹500 in next order and Gupta Wholesale will give 2 free Maggi cartons tomorrow.',
+  },
+  {
+    id: 'scenario-marathi',
+    title: 'Marathi Counter Note',
+    hindiTag: 'मराठी · शर्माजी ₹800',
+    type: 'damage_adjustment',
+    transcript:
+      'शर्माजीचा आता माल आला होता त्यांनी आठशे रुपये नेक्स्ट ऑर्डर मध्ये देणार आहे',
+  },
 ];

@@ -102,6 +102,13 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
   );
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [isWhisperReady, setIsWhisperReady] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('saathi_parchee_whisper_ready') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [modelProgress, setModelProgress] = useState<number | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [speechStatus, setSpeechStatus] = useState<string>('Ready');
@@ -253,6 +260,47 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
     },
     [getWorker, language]
   );
+
+  const preloadWhisper = useCallback(async () => {
+    if (isTranscribing) return;
+    setError(null);
+    setIsTranscribing(true);
+    setModelProgress(5);
+    setSpeechStatus('Downloading Offline Whisper...');
+    try {
+      const worker = getWorker();
+      const currentJob = ++jobIdRef.current;
+      await new Promise<void>((resolve, reject) => {
+        const handleMessage = (event: MessageEvent) => {
+          const msg = event.data as { type: string; id?: number; progress?: number; error?: string };
+          if (msg.type === 'progress' && typeof msg.progress === 'number') {
+            const pct = Math.min(100, Math.max(0, msg.progress));
+            setModelProgress((prev) => (prev === null ? pct : Math.max(prev, pct)));
+          } else if (msg.type === 'preloaded' && msg.id === currentJob) {
+            worker.removeEventListener('message', handleMessage);
+            resolve();
+          } else if (msg.type === 'error' && msg.id === currentJob) {
+            worker.removeEventListener('message', handleMessage);
+            reject(new Error(msg.error || 'Preload failed'));
+          }
+        };
+        worker.addEventListener('message', handleMessage);
+        worker.postMessage({ id: currentJob, action: 'preload' });
+      });
+      setIsWhisperReady(true);
+      try {
+        localStorage.setItem('saathi_parchee_whisper_ready', 'true');
+      } catch {
+        // Ignore storage errors.
+      }
+      setSpeechStatus('Offline Whisper Ready');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not preload Offline Whisper.');
+    } finally {
+      setModelProgress(null);
+      setIsTranscribing(false);
+    }
+  }, [getWorker, isTranscribing]);
 
   const stopAudioMeterAndStream = useCallback(() => {
     if (rafRef.current !== null) {
@@ -493,7 +541,7 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
         if (!userStoppedRef.current) {
           stopListening();
         }
-      }, 5000);
+      }, 2200);
     };
 
     recognition.onerror = (event) => {
@@ -509,6 +557,19 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
 
       if (code === 'no-speech' && !userStoppedRef.current && noSpeechRetriesRef.current < 2) {
         noSpeechRetriesRef.current += 1;
+        return;
+      }
+
+      if (code === 'network' || code === 'service-not-allowed') {
+        recognitionRef.current = null;
+        setEngine('whisper');
+        setSpeechStatus('Network speech unavailable — switched to Offline Whisper');
+        startWhisperRecording().then((started) => {
+          setIsListening(started);
+          if (!started) {
+            setError(ERROR_MESSAGES[code]);
+          }
+        });
         return;
       }
 
@@ -590,6 +651,8 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
     isSupported: engine === 'whisper' || isBrowserSupported,
     isListening,
     isTranscribing,
+    isWhisperReady,
+    preloadWhisper,
     modelProgress,
     micLevel,
     speechStatus,

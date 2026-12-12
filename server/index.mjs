@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runGeminiVisionOcr } from './geminiOcr.mjs';
+import { fetchNaturalTtsAudio } from './ttsHelper.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -153,6 +154,22 @@ async function readBody(req) {
 async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, { ok: true, mode: 'file-store' });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/tts') {
+    const reqUrl = new URL(req.url || '/', `http://localhost:${PORT}`);
+    const text = reqUrl.searchParams.get('text') || '';
+    const lang = reqUrl.searchParams.get('lang') || 'en-IN';
+    if (!text.trim()) {
+      return sendJson(res, 400, { error: 'text query param required' });
+    }
+    const audioBuf = await fetchNaturalTtsAudio(text, lang);
+    res.writeHead(200, {
+      'Content-Type': 'audio/mpeg',
+      'Cache-Control': 'public, max-age=3600',
+    });
+    res.end(audioBuf);
+    return;
   }
 
   if (req.method === 'POST' && pathname === '/api/ocr') {

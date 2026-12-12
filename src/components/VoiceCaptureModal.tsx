@@ -24,7 +24,10 @@ import { extractTextFromImage } from '../utils/ocr';
 import { getSpokenLanguageMeta, SPOKEN_LANGUAGES } from '../utils/spokenLanguages';
 import {
   answerShopQuestion,
+  isRepeatRequest,
+  parseVoiceCommand,
   stripQuestionClauses,
+  VoiceActionCommand,
   VoiceAnswer,
 } from '../utils/voiceAssistant';
 import { ParcheeStepper } from './ParcheeStepper';
@@ -45,6 +48,7 @@ interface VoiceCaptureModalProps {
   onClose: () => void;
   onPhotoChange: (photoDataUrl?: string) => void;
   onExtract: (transcript: string, photoDataUrl?: string) => void;
+  onVoiceCommand?: (command: VoiceActionCommand) => void;
 }
 
 export function VoiceCaptureModal({
@@ -63,6 +67,7 @@ export function VoiceCaptureModal({
   onClose,
   onPhotoChange,
   onExtract,
+  onVoiceCommand,
 }: VoiceCaptureModalProps) {
   const {
     engine,
@@ -70,6 +75,8 @@ export function VoiceCaptureModal({
     isSupported,
     isListening,
     isTranscribing,
+    isWhisperReady,
+    preloadWhisper,
     modelProgress,
     micLevel,
     speechStatus,
@@ -91,6 +98,13 @@ export function VoiceCaptureModal({
   } = useSpeechRecognition(defaultSpeechLang);
 
   const { isSpeaking, isMuted, setIsMuted, speak, stopSpeaking } = useSpeechSynthesis();
+  const [autoListen, setAutoListen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('saathi_parchee_auto_listen') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [voiceAnswer, setVoiceAnswer] = useState<VoiceAnswer | null>(null);
   const [isScanningOcr, setIsScanningOcr] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<number | null>(null);
@@ -98,6 +112,39 @@ export function VoiceCaptureModal({
   const autoStartedRef = useRef(false);
   const autoScannedRef = useRef(false);
   const lastAnsweredRef = useRef('');
+  const wasSpeakingRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('saathi_parchee_auto_listen', String(autoListen));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [autoListen]);
+
+  // Hands-free follow-up: when Auto-Listen is ON, reopen mic after Saathi finishes speaking
+  useEffect(() => {
+    const finishedSpeaking = wasSpeakingRef.current && !isSpeaking;
+    wasSpeakingRef.current = isSpeaking;
+    if (!finishedSpeaking || !autoListen || !isOpen || isListening || isTranscribing || !voiceAnswer) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      resetTranscript();
+      lastAnsweredRef.current = '';
+      startListening();
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [
+    isSpeaking,
+    autoListen,
+    isOpen,
+    isListening,
+    isTranscribing,
+    voiceAnswer,
+    resetTranscript,
+    startListening,
+  ]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -137,11 +184,33 @@ export function VoiceCaptureModal({
     stopSpeaking,
   ]);
 
-  // Automatically answer when Whisper/Browser Speech finishes transcribing a shop-memory question.
+  // Automatically answer when Whisper/Browser Speech finishes transcribing a command or shop-memory question.
   useEffect(() => {
     if (!isOpen || isListening || isTranscribing) return;
     const text = transcript.trim();
     if (!text || text === lastAnsweredRef.current) return;
+
+    if (isRepeatRequest(text) && voiceAnswer) {
+      lastAnsweredRef.current = text;
+      speak(voiceAnswer.spokenText, voiceAnswer.answerLang, voiceAnswer.spokenFallback);
+      return;
+    }
+
+    const cmd = parseVoiceCommand(text, {
+      suppliers,
+      pendingCommitments,
+      settledCommitments,
+      totalPendingAmount,
+      totalRecoveredAmount,
+    });
+    if (cmd) {
+      lastAnsweredRef.current = text;
+      speak(cmd.spokenReply, 'en-IN', cmd.spokenReply);
+      if (onVoiceCommand) {
+        onVoiceCommand(cmd);
+      }
+      return;
+    }
 
     const ans = answerShopQuestion(
       text,
@@ -184,6 +253,10 @@ export function VoiceCaptureModal({
       stopListening();
     } else {
       stopSpeaking();
+      if (voiceAnswer) {
+        resetTranscript();
+        lastAnsweredRef.current = '';
+      }
       setVoiceAnswer(null);
       startListening();
     }
@@ -267,6 +340,18 @@ export function VoiceCaptureModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setAutoListen((v) => !v)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                autoListen
+                  ? 'bg-paper-accent text-on-paper-accent border-paper-accent'
+                  : 'bg-paper text-on-paper-muted border-paper-border hover:text-on-paper'
+              }`}
+              title="Automatically reopen mic after Saathi finishes speaking"
+            >
+              Auto-Listen {autoListen ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 if (!isMuted) stopSpeaking();
                 setIsMuted((m) => !m);
@@ -301,12 +386,27 @@ export function VoiceCaptureModal({
         <div className="p-5 space-y-5">
           {/* Voice Engine Switcher + Mic Control */}
           <div className="bg-paper-elevated rounded-2xl p-4 border border-paper-border">
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
-                {engine === 'browser'
-                  ? `Google Voice · ${getSpokenLanguageMeta(language).nativeLabel}`
-                  : 'Whisper AI (Local)'}
-              </span>
+            <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
+                  {engine === 'browser'
+                    ? `Google Voice · ${getSpokenLanguageMeta(language).nativeLabel}`
+                    : 'Whisper AI (Local)'}
+                </span>
+                <button
+                  type="button"
+                  disabled={isTranscribing}
+                  onClick={() => void preloadWhisper()}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                    isWhisperReady
+                      ? 'bg-emerald-confirm/15 text-emerald-confirm border-emerald-confirm/30'
+                      : 'bg-paper text-on-paper-muted border-paper-border hover:text-on-paper'
+                  }`}
+                  title="Cache Whisper locally so voice works 100% offline"
+                >
+                  {isWhisperReady ? 'Offline Ready ✓' : 'Preload Offline AI'}
+                </button>
+              </div>
               <div className="inline-flex rounded-full bg-paper border border-paper-border p-0.5">
                 <button
                   type="button"
@@ -404,7 +504,7 @@ export function VoiceCaptureModal({
                       : speechStatus || 'Transcribing your voice...'
                     : isListening
                       ? engine === 'browser'
-                        ? 'Recording... pause 5s or tap Stop'
+                        ? 'Recording... pause 2.2s or tap Stop'
                         : 'Recording... pause 1.6s or tap Stop'
                       : 'Tap mic to log a promise or ask a question'}
               </p>

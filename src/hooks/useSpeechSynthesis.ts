@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSpokenLanguageMeta, SpokenLangCode } from '../utils/spokenLanguages';
 
 export function useSpeechSynthesis() {
@@ -10,8 +10,11 @@ export function useSpeechSynthesis() {
       return false;
     }
   });
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playIdRef = useRef(0);
 
-  const isSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const isSpeechSynthSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const isSupported = typeof window !== 'undefined';
 
   useEffect(() => {
     try {
@@ -22,18 +25,32 @@ export function useSpeechSynthesis() {
   }, [isMuted]);
 
   const stopSpeaking = useCallback(() => {
-    if (!isSupported) return;
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // Ignore synthesis cancel errors.
+    playIdRef.current += 1;
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch {
+        // Ignore audio stop errors.
+      }
+      audioRef.current = null;
+    }
+    if (isSpeechSynthSupported) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore synthesis cancel errors.
+      }
     }
     setIsSpeaking(false);
-  }, [isSupported]);
+  }, [isSpeechSynthSupported]);
 
-  const speak = useCallback(
-    (text: string, langCode: SpokenLangCode = 'en-IN', fallbackText?: string) => {
-      if (!isSupported || isMuted || !text.trim()) return;
+  const speakWithBrowserFallback = useCallback(
+    (text: string, langCode: SpokenLangCode, fallbackText?: string) => {
+      if (!isSpeechSynthSupported) {
+        setIsSpeaking(false);
+        return;
+      }
       try {
         window.speechSynthesis.cancel();
         const voices = window.speechSynthesis.getVoices();
@@ -45,26 +62,32 @@ export function useSpeechSynthesis() {
           voices.find((v) => v.lang.toLowerCase().startsWith(`${targetPrefix}-`)) ||
           voices.find((v) => v.lang.toLowerCase() === targetPrefix);
 
-        const indianEnglishVoice =
-          voices.find((v) => v.lang.toLowerCase().startsWith('en-in')) ||
-          voices.find((v) => v.lang.toLowerCase().startsWith('hi-in'));
-
-        // Never feed non-Latin script (Devanagari/Kannada/Tamil) to an English voice.
         const useNativeText = Boolean(nativeVoice) || targetPrefix === 'en';
-        const textToSpeak = useNativeText ? text : fallbackText || text;
+        const rawText = useNativeText ? text : fallbackText || text;
+        const textToSpeak = rawText.replace(/₹\s*(\d[\d,]*)/g, '$1 rupees');
         const utterance = new SpeechSynthesisUtterance(textToSpeak);
+
+        // Lock to a consistent female voice whenever available
+        const preferredFemaleVoice =
+          voices.find(
+            (v) =>
+              v.lang.toLowerCase().startsWith('en-in') &&
+              /neerja|heera|kalpana|google|natural|female/i.test(v.name)
+          ) ||
+          voices.find((v) => /zira|heera|neerja|google|natural/i.test(v.name) && v.lang.toLowerCase().startsWith('en')) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('en-in'));
 
         if (nativeVoice) {
           utterance.voice = nativeVoice;
           utterance.lang = nativeVoice.lang;
-        } else if (indianEnglishVoice) {
-          utterance.voice = indianEnglishVoice;
-          utterance.lang = indianEnglishVoice.lang;
+        } else if (preferredFemaleVoice) {
+          utterance.voice = preferredFemaleVoice;
+          utterance.lang = preferredFemaleVoice.lang;
         } else {
           utterance.lang = 'en-IN';
         }
-        utterance.rate = 0.98;
-        utterance.pitch = 1.0;
+        utterance.rate = 0.96;
+        utterance.pitch = 1.05;
 
         utterance.onstart = () => setIsSpeaking(true);
         utterance.onend = () => setIsSpeaking(false);
@@ -75,7 +98,49 @@ export function useSpeechSynthesis() {
         setIsSpeaking(false);
       }
     },
-    [isSupported, isMuted]
+    [isSpeechSynthSupported]
+  );
+
+  const speak = useCallback(
+    (text: string, langCode: SpokenLangCode = 'en-IN', fallbackText?: string) => {
+      if (!isSupported || isMuted || !text.trim()) return;
+      stopSpeaking();
+
+      const currentPlayId = ++playIdRef.current;
+      const speechCode = getSpokenLanguageMeta(langCode).speechCode;
+      const ttsText = text.replace(/₹\s*(\d[\d,]*)/g, '$1 rupees').trim();
+
+      const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+      if (online && typeof Audio !== 'undefined') {
+        const audioUrl = `/api/tts?lang=${encodeURIComponent(speechCode)}&text=${encodeURIComponent(
+          ttsText
+        )}`;
+        const audio = new Audio(audioUrl);
+        audioRef.current = audio;
+        setIsSpeaking(true);
+
+        audio.onended = () => {
+          if (playIdRef.current === currentPlayId) {
+            setIsSpeaking(false);
+            audioRef.current = null;
+          }
+        };
+        audio.onerror = () => {
+          if (playIdRef.current !== currentPlayId) return;
+          audioRef.current = null;
+          speakWithBrowserFallback(text, langCode, fallbackText);
+        };
+        audio.play().catch(() => {
+          if (playIdRef.current !== currentPlayId) return;
+          audioRef.current = null;
+          speakWithBrowserFallback(text, langCode, fallbackText);
+        });
+        return;
+      }
+
+      speakWithBrowserFallback(text, langCode, fallbackText);
+    },
+    [isSupported, isMuted, stopSpeaking, speakWithBrowserFallback]
   );
 
   useEffect(() => {

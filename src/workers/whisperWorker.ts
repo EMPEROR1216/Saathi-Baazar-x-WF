@@ -69,8 +69,9 @@ function cleanHinglishTranscript(text: string): string {
 }
 
 self.addEventListener('message', async (event: MessageEvent) => {
-  const { id, audio, language, dualOutput } = event.data as {
+  const { id, action, audio, language, dualOutput } = event.data as {
     id: number;
+    action?: 'preload';
     audio: Float32Array;
     language?: string;
     dualOutput?: boolean;
@@ -79,6 +80,11 @@ self.addEventListener('message', async (event: MessageEvent) => {
   try {
     self.postMessage({ type: 'status', status: 'Loading Whisper Small AI...' });
     const transcriber = await getTranscriber();
+
+    if (action === 'preload') {
+      self.postMessage({ type: 'preloaded', id });
+      return;
+    }
 
     self.postMessage({ type: 'status', status: 'Transcribing voice...' });
     const nativeOptions: Record<string, unknown> = { task: 'transcribe' };

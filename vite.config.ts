@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { runGeminiVisionOcr } from './server/geminiOcr.mjs';
+import { fetchNaturalTtsAudio } from './server/ttsHelper.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -10,6 +11,28 @@ function localGeminiOcrPlugin(): Plugin {
   return {
     name: 'local-gemini-ocr',
     configureServer(server) {
+      server.middlewares.use('/api/tts', async (req, res, next) => {
+        if (req.method !== 'GET') return next();
+        try {
+          const url = new URL(req.url || '/', 'http://localhost');
+          const text = url.searchParams.get('text') || '';
+          const lang = url.searchParams.get('lang') || 'en-IN';
+          if (!text.trim()) {
+            res.statusCode = 400;
+            res.end('text query param required');
+            return;
+          }
+          const audioBuf = await fetchNaturalTtsAudio(text, lang);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'audio/mpeg');
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+          res.end(audioBuf);
+        } catch {
+          res.statusCode = 502;
+          res.end('TTS unavailable');
+        }
+      });
+
       server.middlewares.use('/api/ocr', async (req, res, next) => {
         if (req.method !== 'POST') return next();
         try {

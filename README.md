@@ -23,13 +23,13 @@ Saathi Parchee helps Indian small retailers capture verbal distributor promises 
 
 ## Key Features
 
-- **Dual Voice Capture:**
-  - **Local Whisper AI (`onnx-community/whisper-small`):** Runs directly in the browser via WebGPU/WASM with zero API keys, audio peak normalization, and dual-language verification (spoken language + English translation).
-  - **Browser Speech API:** Instant streaming dictation where supported, plus **3 clickable Hinglish demo scenarios** so judges can test without microphone access.
-- **6-Language Shop Interface:** Instant switching across **English**, **Hinglish**, **हिन्दी (Hindi)**, **मराठी (Marathi)**, **தமிழ் (Tamil)**, and **ಕನ್ನಡ (Kannada)**.
-- **Deterministic Local Extraction & Confirmation Gate:** Zero-key Hinglish/English parser (`src/utils/parser.ts`) that flags missing fields for confirmation instead of guessing, paired with **Confirm & Save / Edit / Cancel**.
-- **Relationship-Safe WhatsApp Integration:** Generates polite confirmation and reminder messages via `wa.me` deep links (with inline phone entry when a supplier has no saved number) and one-tap copy.
-- **Pending Ledger, Table/Card Views & Settlement:** Filter by date with the interactive calendar, switch between **Cards** and **Table** views, send reminders, and **Mark Adjusted** to track actual **Recovered** vs. promised amounts.
+- **Hybrid Multilingual Voice Capture (11 Indian Languages):**
+  - **Google Voice (Default Online) + Local Whisper AI Fallback (`onnx-community/whisper-small`):** Automatically routes online dictation through Chrome/Android Speech Recognition across 11 Indian languages (`EN/Hinglish`, `हिन्दी`, `मराठी`, `मारवाड़ी`, `ગુજરાતી`, `ಕನ್ನಡ`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `বাংলা`, `ଓଡ଼ିଆ`) and auto-switches to local Whisper if network speech fails, with silence trimming and pause VAD.
+  - **Two-Way Voice Assistant & Commands:** Ask memory questions (*"Sharma ka kitna baaki?"*, *"आज वसुली किती झाली?"*), combine a question + a new promise in one sentence, or run voice actions (*"Open Pending"*, *"Remind Sharma"*, *"Before you pay check"*).
+- **Batch Snap Proof OCR (`Gemini 3.5 Flash Lite` + `Tesseract.js` Offline Fallback):** Snap a handwritten notepad or printed bill with multiple distributors (`api/ocr.mjs` + `server/geminiOcr.mjs`) and jump straight to paged confirmation.
+- **Voice-Editable Confirmation Gate & Unlimited Suppliers:** Supports multi-supplier batches (`1..N` paged cards), `"nahi"` self-corrections, spoken numbers up to ₹50,000, and inline **Tap Mic to Fill by Voice** for missing fields.
+- **Batch WhatsApp Queue & Visual Parchee Slip (PNG):** Auto-advances through all confirmed suppliers with time-aware greetings (`Good morning/afternoon/evening`), saves new supplier numbers, and generates crisp client-side PNG slips (`src/utils/parcheeSlip.ts`).
+- **"Before You Pay" Counter Card:** Live `Supplier's Bill Total` deduction calculator, **partial deduction carry-forward**, `Speak Summary`, and 1-tap `Deducted` / `Received` actions.
 - **Light & Dark Editorial Modes:** Warm paper light mode (`#F6F3EC`) and dark editorial mode (`#121317`), persisted across reloads.
 
 ---

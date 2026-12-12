@@ -3,6 +3,7 @@ import { DEMO_COMMITMENTS, DEMO_SUPPLIERS } from '../data/demoData';
 import {
   answerShopQuestion,
   isMemoryQuestion,
+  parseVoiceCommand,
   stripQuestionClauses,
 } from './voiceAssistant';
 
@@ -97,5 +98,83 @@ describe('voiceAssistant', () => {
     expect(stripQuestionClauses(text)).toBe(
       'शर्माजीचा आता एक माला आलो होतो त्याने म्हणले की ते आठशे रुपये नेक्स्ट ऑर्डर मध्ये देणार आहे'
     );
+  });
+
+  it('parses voice action commands (navigate, remind, settle, before you pay)', () => {
+    const nav = parseVoiceCommand('Open pending ledger', snapshot);
+    expect(nav).toEqual({
+      type: 'navigate',
+      tab: 'pending',
+      spokenReply: 'Opening Pending ledger.',
+    });
+
+    const remind = parseVoiceCommand('Remind Sharma on WhatsApp', snapshot);
+    expect(remind?.type).toBe('remind_supplier');
+    if (remind?.type === 'remind_supplier') {
+      expect(remind.supplierName).toBe('Sharma Distributor');
+    }
+
+    const byp = parseVoiceCommand('Sharma ka bill aaya hai', snapshot);
+    expect(byp?.type).toBe('before_you_pay');
+    expect(byp?.spokenReply).toContain('₹420');
+  });
+
+  it('replies warmly to greetings and uses clean English for pure English questions', () => {
+    const greet = answerShopQuestion('Hello Saathi', snapshot, 'en-IN');
+    expect(greet?.headline).toBe('Saathi Counter Assistant');
+    expect(greet?.spokenText).toContain('Hello!');
+
+    const mrGreet = answerShopQuestion('हॅलो साथी', snapshot, 'mr-IN');
+    expect(mrGreet?.headline).toBe('Saathi Counter Assistant');
+    expect(mrGreet?.answerLang).toBe('mr-IN');
+
+    const enRes = answerShopQuestion('How much is pending?', snapshot, 'en-IN');
+    expect(enRes?.spokenText).toContain('You have 1 open promise totaling ₹420');
+  });
+
+  it('matches Kannada supplier names like ಶರ್ಮಾ ಡಿಸ್ಟ್ರಿಬ್ಯೂಟರ್ದು', () => {
+    const knSup = answerShopQuestion(
+      'ಇದು ಶರ್ಮಾ ಡಿಸ್ಟ್ರಿಬ್ಯೂಟರ್ದು ಎಷ್ಟು ಕಾಸ್ಮಿಕೈತೆ',
+      snapshot,
+      'kn-IN'
+    );
+    expect(knSup).not.toBeNull();
+    expect(knSup?.answerLang).toBe('kn-IN');
+    expect(knSup?.headline).toContain('Sharma Distributor');
+    expect(knSup?.headline).toContain('₹420');
+  });
+
+  it('adds pending balances when asking about multiple suppliers together', () => {
+    const multiSnapshot = {
+      ...snapshot,
+      pendingCommitments: [
+        ...snapshot.pendingCommitments,
+        {
+          ...snapshot.pendingCommitments[0],
+          id: 'com-gupta-1',
+          supplierId: 'sup-gupta',
+          supplierName: 'Gupta Wholesale',
+          amountPromised: 300,
+        },
+      ],
+    };
+    const res = answerShopQuestion(
+      'Give me details of Sharma Distributor and Gupta Wholesale',
+      multiSnapshot,
+      'en-IN'
+    );
+    expect(res).not.toBeNull();
+    expect(res?.headline).toContain('₹420');
+    expect(res?.headline).toContain('₹300');
+    expect(res?.headline).toContain('₹720');
+
+    const mrMulti = answerShopQuestion(
+      'साठी हे रमेश डिस्ट्रीब्यूटर आणि शर्मा डिस्ट्रीब्यूटर चे किती पैसे बाकी आहे',
+      multiSnapshot,
+      'mr-IN'
+    );
+    expect(mrMulti).not.toBeNull();
+    expect(mrMulti?.headline).toContain('Ramesh Distributor');
+    expect(mrMulti?.headline).toContain('Sharma Distributor');
   });
 });

@@ -1,5 +1,6 @@
-import { CheckCircle2, IndianRupee, MessageCircle, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, IndianRupee, MessageCircle, ShieldAlert, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { Commitment } from '../types';
 import {
   calculateCarryForward,
@@ -8,9 +9,11 @@ import {
   groupPendingBySupplier,
 } from '../utils/beforeYouPay';
 import { formatINR, formatShortDate } from '../utils/format';
+import { SpokenLangCode } from '../utils/spokenLanguages';
 
 interface BeforeYouPayCardProps {
   pendingCommitments: Commitment[];
+  speechLang: SpokenLangCode;
   onQuickSettle: (commitment: Commitment) => void;
   onSettleAll: (commitments: Commitment[]) => void;
   onPartialSettle: (commitments: Commitment[], deductAmount: number) => void;
@@ -19,6 +22,7 @@ interface BeforeYouPayCardProps {
 
 export function BeforeYouPayCard({
   pendingCommitments,
+  speechLang,
   onQuickSettle,
   onSettleAll,
   onPartialSettle,
@@ -31,6 +35,7 @@ export function BeforeYouPayCard({
 
   const [selectedKey, setSelectedKey] = useState<string>('');
   const [billInput, setBillInput] = useState<string>('');
+  const { isSpeaking, speak, stopSpeaking } = useSpeechSynthesis();
 
   useEffect(() => {
     if (summaries.length === 0) {
@@ -89,10 +94,40 @@ export function BeforeYouPayCard({
             </div>
           </div>
 
-          <div className="sm:text-right shrink-0">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
-              Deduct from {activeSupplier.supplierName}
-            </span>
+          <div className="sm:text-right shrink-0 flex flex-col sm:items-end gap-1">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSpeaking) {
+                    stopSpeaking();
+                    return;
+                  }
+                  const fallbackSummary =
+                    activeSupplier.totalDeductible > 0
+                      ? `Deduct ${formatINR(activeSupplier.totalDeductible)} from ${activeSupplier.supplierName} before paying.`
+                      : `${activeSupplier.supplierName} has ${activeSupplier.commitments.length} stock promises to collect before paying.`;
+                  const nativeSummary =
+                    speechLang === 'mr-IN' && activeSupplier.totalDeductible > 0
+                      ? `पेमेंट करण्यापूर्वी ${activeSupplier.supplierName} मधून ${formatINR(activeSupplier.totalDeductible)} वजा करा.`
+                      : speechLang === 'hi-IN' && activeSupplier.totalDeductible > 0
+                        ? `पेमेंट से पहले ${activeSupplier.supplierName} के ${formatINR(activeSupplier.totalDeductible)} कम करें।`
+                        : speechLang === 'kn-IN' && activeSupplier.totalDeductible > 0
+                          ? `ಪಾವತಿ ಮಾಡುವ ಮೊದಲು ${activeSupplier.supplierName} ನಿಂದ ${formatINR(activeSupplier.totalDeductible)} ಕಳೆಯಿರಿ.`
+                          : speechLang === 'ta-IN' && activeSupplier.totalDeductible > 0
+                            ? `பணம் செலுத்தும் முன் ${activeSupplier.supplierName} இலிருந்து ${formatINR(activeSupplier.totalDeductible)} கழிக்கவும்.`
+                            : fallbackSummary;
+                  speak(nativeSummary, speechLang, fallbackSummary);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-paper-accent/15 text-paper-accent text-[11px] font-bold hover:bg-paper-accent/25 transition-colors"
+              >
+                <Volume2 className={`h-3.5 w-3.5 ${isSpeaking ? 'animate-pulse' : ''}`} />
+                <span>{isSpeaking ? 'Stop' : 'Speak Summary'}</span>
+              </button>
+              <span className="text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
+                Deduct from {activeSupplier.supplierName}
+              </span>
+            </div>
             <span className="font-headline text-xl font-extrabold text-paper-accent tabular-nums">
               {activeSupplier.totalDeductible > 0
                 ? formatINR(activeSupplier.totalDeductible)

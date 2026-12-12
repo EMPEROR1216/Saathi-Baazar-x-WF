@@ -12,6 +12,7 @@ import {
 import { ChangeEvent, useRef, useState } from 'react';
 import { BeforeYouPayCard } from '../components/BeforeYouPayCard';
 import { DEMO_SCENARIOS } from '../data/demoData';
+import { SpeechLang } from '../hooks/useSpeechRecognition';
 import { TranslationStrings } from '../i18n/translations';
 import { Commitment, CommitmentType, NavTab } from '../types';
 import { formatINR } from '../utils/format';
@@ -23,6 +24,7 @@ interface HomePageProps {
   openCommitmentsCount: number;
   totalRecoveredAmount: number;
   pendingCommitments: Commitment[];
+  speechLang: SpeechLang;
   attachedPhoto?: string;
   onAttachPhoto: (photoDataUrl?: string) => void;
   onOpenVoice: (autoStartMic?: boolean) => void;
@@ -48,6 +50,7 @@ export function HomePage({
   openCommitmentsCount,
   totalRecoveredAmount,
   pendingCommitments,
+  speechLang,
   attachedPhoto,
   onAttachPhoto,
   onOpenVoice,
@@ -236,6 +239,7 @@ export function HomePage({
       {/* Before You Pay — Instant Counter Check */}
       <BeforeYouPayCard
         pendingCommitments={pendingCommitments}
+        speechLang={speechLang}
         onQuickSettle={onQuickSettle}
         onSettleAll={onSettleAll}
         onPartialSettle={onPartialSettle}

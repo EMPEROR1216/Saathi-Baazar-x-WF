@@ -12,6 +12,8 @@ import { useSaathiStore } from './store/useSaathiStore';
 import { Commitment, CommitmentDraft, NavTab } from './types';
 import { extractTextFromImage } from './utils/ocr';
 import { parseTranscriptToDrafts } from './utils/parser';
+import { setPersistedSpokenLang } from './utils/spokenLanguages';
+import { VoiceActionCommand } from './utils/voiceAssistant';
 
 export function App() {
   const {
@@ -75,6 +77,10 @@ export function App() {
   useEffect(() => {
     try {
       localStorage.setItem('saathi_parchee_lang', appLang);
+      const meta = LANGUAGES.find((l) => l.code === appLang);
+      if (meta) {
+        setPersistedSpokenLang(meta.speechCode);
+      }
     } catch {
       // Ignore storage errors.
     }
@@ -127,6 +133,39 @@ export function App() {
     setAttachedPhoto(undefined);
     if (saved.length > 0) {
       setWhatsappState({ commitments: saved, mode: 'confirm' });
+    }
+  };
+
+  const handleVoiceCommand = (cmd: VoiceActionCommand) => {
+    setVoiceOpen(false);
+    if (cmd.type === 'navigate') {
+      setActiveTab(cmd.tab);
+      return;
+    }
+    if (cmd.type === 'before_you_pay') {
+      setActiveTab('home');
+      return;
+    }
+    if (cmd.type === 'remind_supplier') {
+      const match = pendingCommitments.find(
+        (c) => c.supplierName.toLowerCase() === cmd.supplierName.toLowerCase()
+      );
+      if (match) {
+        setWhatsappState({ commitments: [match], mode: 'reminder' });
+      } else {
+        setActiveTab('pending');
+      }
+      return;
+    }
+    if (cmd.type === 'settle_supplier') {
+      const match = pendingCommitments.find(
+        (c) => c.supplierName.toLowerCase() === cmd.supplierName.toLowerCase()
+      );
+      if (match) {
+        setSettlingCommitment(match);
+      } else {
+        setActiveTab('pending');
+      }
     }
   };
 
@@ -277,6 +316,7 @@ export function App() {
               openCommitmentsCount={openCommitmentsCount}
               totalRecoveredAmount={totalRecoveredAmount}
               pendingCommitments={pendingCommitments}
+              speechLang={currentLangMeta.speechCode}
               attachedPhoto={attachedPhoto}
               onAttachPhoto={handleSnapProofDirect}
               onOpenVoice={(startMic) => openVoiceModal(Boolean(startMic), '')}
@@ -372,6 +412,7 @@ export function App() {
         onClose={() => setVoiceOpen(false)}
         onPhotoChange={setAttachedPhoto}
         onExtract={handleExtractTranscript}
+        onVoiceCommand={handleVoiceCommand}
       />
 
       <ConfirmationModal
