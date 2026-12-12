@@ -150,6 +150,7 @@ export function VoiceCaptureModal({
     if (!isOpen) {
       stopListening();
       stopSpeaking();
+      resetTranscript();
       setVoiceAnswer(null);
       lastAnsweredRef.current = '';
       autoStartedRef.current = false;

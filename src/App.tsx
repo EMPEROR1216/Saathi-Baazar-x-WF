@@ -98,6 +98,7 @@ export function App() {
   const handleExtractTranscript = (transcript: string, photoDataUrl?: string) => {
     const parsed = parseTranscriptToDrafts(transcript, suppliers, photoDataUrl);
     setVoiceOpen(false);
+    setVoiceInitialText('');
     setDraftsToConfirm(parsed);
   };
 
@@ -409,7 +410,10 @@ export function App() {
         settledCommitments={settledCommitments}
         totalPendingAmount={totalPendingAmount}
         totalRecoveredAmount={totalRecoveredAmount}
-        onClose={() => setVoiceOpen(false)}
+        onClose={() => {
+          setVoiceOpen(false);
+          setVoiceInitialText('');
+        }}
         onPhotoChange={setAttachedPhoto}
         onExtract={handleExtractTranscript}
         onVoiceCommand={handleVoiceCommand}
@@ -419,7 +423,10 @@ export function App() {
         t={t}
         drafts={draftsToConfirm}
         suppliers={suppliers}
-        onCancel={() => setDraftsToConfirm([])}
+        onCancel={() => {
+          setDraftsToConfirm([]);
+          setAttachedPhoto(undefined);
+        }}
         onConfirm={handleConfirmSave}
       />
 

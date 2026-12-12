@@ -176,5 +176,9 @@ describe('voiceAssistant', () => {
     expect(mrMulti).not.toBeNull();
     expect(mrMulti?.headline).toContain('Ramesh Distributor');
     expect(mrMulti?.headline).toContain('Sharma Distributor');
+
+    const moneyQuery = answerShopQuestion('Suresh bhai ka money', snapshot, 'en-IN');
+    expect(moneyQuery).not.toBeNull();
+    expect(moneyQuery?.headline).toContain('Balaji Distributors');
   });
 });
