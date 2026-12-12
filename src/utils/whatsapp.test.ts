@@ -12,21 +12,41 @@ describe('whatsapp utilities', () => {
     expect(normalizeIndianPhone('')).toBeNull();
   });
 
-  it('generates polite confirmation message and valid wa.me URL', () => {
-    const msg = buildWhatsappConfirmationMessage({
-      supplierName: 'Sharma Distributor',
-      salespersonName: 'Ramesh',
-      productOrIssue: '2 Parle-G cartons damaged',
-      quantity: '2 cartons',
-      amountPromised: 850,
-      commitmentText: 'Adjust ₹850 in the next order',
-      expectedSettlement: 'Next order',
-      type: 'damage_adjustment',
-    });
+  it('generates natural human confirmation messages in English, Marathi, and Kannada', () => {
+    const msg = buildWhatsappConfirmationMessage(
+      {
+        supplierName: 'Sharma Distributor',
+        salespersonName: 'Ramesh',
+        productOrIssue: '2 Parle-G cartons damaged',
+        quantity: '2 cartons',
+        amountPromised: 850,
+        commitmentText: 'Adjust ₹850 in the next order',
+        expectedSettlement: 'Next order',
+        type: 'damage_adjustment',
+      },
+      'en-IN'
+    );
 
-    expect(msg).toContain('Ramesh bhai');
+    expect(msg).toMatch(/^Good (morning|afternoon|evening) Ramesh ji/);
     expect(msg).toContain('₹850');
-    expect(msg).toContain('Sharing this message for confirmation.');
+    expect(msg).not.toContain('Namaste');
+    expect(msg).not.toContain('Sharing this message for confirmation');
+
+    const mrMsg = buildWhatsappConfirmationMessage(
+      {
+        supplierName: 'Sharma Distributor',
+        salespersonName: 'Ramesh',
+        productOrIssue: 'Marie Gold',
+        quantity: '',
+        amountPromised: 850,
+        commitmentText: 'Adjust ₹850 in next order',
+        expectedSettlement: 'Next order',
+        type: 'other',
+      },
+      'mr-IN'
+    );
+    expect(mrMsg).toContain('नमस्कार');
+    expect(mrMsg).toContain('₹850');
 
     const withPhone = buildWhatsAppUrl(msg, '9876543210');
     expect(withPhone.startsWith('https://wa.me/919876543210?text=')).toBe(true);

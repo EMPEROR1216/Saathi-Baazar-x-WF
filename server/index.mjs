@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runGeminiVisionOcr } from './geminiOcr.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -152,6 +153,20 @@ async function readBody(req) {
 async function handleApi(req, res, pathname) {
   if (req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, { ok: true, mode: 'file-store' });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/ocr') {
+    const body = await readBody(req);
+    const apiKey = process.env.GEMINI_API_KEY || '';
+    const imageDataUrl = typeof body?.imageDataUrl === 'string' ? body.imageDataUrl : '';
+    if (!imageDataUrl) {
+      return sendJson(res, 400, { error: 'imageDataUrl is required' });
+    }
+    if (!apiKey) {
+      return sendJson(res, 200, { available: false, text: '' });
+    }
+    const result = await runGeminiVisionOcr(imageDataUrl, apiKey);
+    return sendJson(res, 200, result);
   }
 
   if (req.method === 'GET' && pathname === '/api/state') {

@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decodeAudioTo16kMono } from '../utils/audio';
+import {
+  getPersistedSpokenLang,
+  getSpokenLanguageMeta,
+  setPersistedSpokenLang,
+  SpokenLangCode,
+} from '../utils/spokenLanguages';
 
-export type SpeechLang = 'en-IN' | 'hi-IN' | 'mr-IN' | 'ta-IN' | 'kn-IN';
+export type SpeechLang = SpokenLangCode;
 export type VoiceEngine = 'whisper' | 'browser';
 
 interface SpeechRecognitionAlternativeLike {
@@ -57,12 +63,21 @@ function toWhisperConfig(lang: SpeechLang): {
   language?: string;
   dualOutput: boolean;
 } {
-  if (lang === 'hi-IN') return { language: 'hindi', dualOutput: true };
-  if (lang === 'mr-IN') return { language: 'marathi', dualOutput: true };
-  if (lang === 'ta-IN') return { language: 'tamil', dualOutput: true };
-  if (lang === 'kn-IN') return { language: 'kannada', dualOutput: true };
+  const meta = getSpokenLanguageMeta(lang);
+  if (meta.whisperName) {
+    return { language: meta.whisperName, dualOutput: true };
+  }
   // For Hinglish / English, transcribe spoken words + translate to clean English.
   return { dualOutput: true };
+}
+
+function resolveAutoEngine(_lang: SpeechLang): VoiceEngine {
+  const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+  const hasBrowserSpeech = getSpeechConstructor() !== null;
+  if (hasBrowserSpeech && online) {
+    return 'browser';
+  }
+  return 'whisper';
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -79,7 +94,12 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
-  const [engine, setEngine] = useState<VoiceEngine>('whisper');
+  const [language, setLanguageState] = useState<SpeechLang>(() =>
+    getPersistedSpokenLang(defaultLang)
+  );
+  const [engine, setEngine] = useState<VoiceEngine>(() =>
+    resolveAutoEngine(getPersistedSpokenLang(defaultLang))
+  );
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [modelProgress, setModelProgress] = useState<number | null>(null);
@@ -97,7 +117,6 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
   const [nativeTranscript, setNativeTranscript] = useState('');
   const [transcript, setTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
-  const [language, setLanguage] = useState<SpeechLang>(defaultLang);
   const [error, setError] = useState<string | null>(null);
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -106,15 +125,20 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
   const restartTimerRef = useRef<number | null>(null);
+  const browserSilenceTimerRef = useRef<number | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const jobIdRef = useRef(0);
   const userStoppedRef = useRef(false);
   const noSpeechRetriesRef = useRef(0);
+  const speechStartedAtRef = useRef<number | null>(null);
+  const lastVoiceAtRef = useRef<number>(0);
   const isBrowserSupported = getSpeechConstructor() !== null;
 
-  useEffect(() => {
-    setLanguage(defaultLang);
-  }, [defaultLang]);
+  const setLanguage = useCallback((nextLang: SpeechLang) => {
+    setLanguageState(nextLang);
+    setPersistedSpokenLang(nextLang);
+    setEngine(resolveAutoEngine(nextLang));
+  }, []);
 
   useEffect(() => {
     try {
@@ -170,8 +194,9 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
                 progress?: number;
               };
               if (msg.type === 'progress' && typeof msg.progress === 'number') {
-                setModelProgress(msg.progress);
-                setSpeechStatus(`Loading Whisper AI (${msg.progress}%)...`);
+                const pct = Math.min(100, Math.max(0, msg.progress));
+                setModelProgress((prev) => (prev === null ? pct : Math.max(prev, pct)));
+                setSpeechStatus(`Loading Offline Whisper...`);
               } else if (msg.type === 'status' && msg.status) {
                 setModelProgress(null);
                 setSpeechStatus(msg.status);
@@ -289,8 +314,11 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
         audioCtxRef.current = ctx;
 
         const data = new Uint8Array(analyser.fftSize);
+        speechStartedAtRef.current = null;
+        lastVoiceAtRef.current = performance.now();
+
         const tick = () => {
-          if (!audioCtxRef.current) return;
+          if (!audioCtxRef.current || userStoppedRef.current) return;
           analyser.getByteTimeDomainData(data);
           let sumSq = 0;
           for (let i = 0; i < data.length; i += 1) {
@@ -298,7 +326,28 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
             sumSq += norm * norm;
           }
           const rms = Math.sqrt(sumSq / data.length);
-          setMicLevel(Math.min(100, Math.round(rms * 450)));
+          const level = Math.min(100, Math.round(rms * 450));
+          setMicLevel(level);
+
+          const now = performance.now();
+          if (level >= 12) {
+            if (speechStartedAtRef.current === null) {
+              speechStartedAtRef.current = now;
+            }
+            lastVoiceAtRef.current = now;
+          } else if (
+            speechStartedAtRef.current !== null &&
+            now - speechStartedAtRef.current > 250 &&
+            now - lastVoiceAtRef.current >= 1600
+          ) {
+            // Auto-stop after 1.6s of silence following speech so user doesn't have to tap Stop.
+            userStoppedRef.current = true;
+            setSpeechStatus('Pause detected — transcribing...');
+            stopAudioMeterAndStream();
+            setIsListening(false);
+            return;
+          }
+
           rafRef.current = requestAnimationFrame(tick);
         };
         rafRef.current = requestAnimationFrame(tick);
@@ -337,6 +386,10 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
       window.clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
     }
+    if (browserSilenceTimerRef.current !== null) {
+      window.clearTimeout(browserSilenceTimerRef.current);
+      browserSilenceTimerRef.current = null;
+    }
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -368,7 +421,8 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
     }
 
     const SpeechCtor = getSpeechConstructor();
-    if (!SpeechCtor) {
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (!SpeechCtor || isOffline) {
       setEngine('whisper');
       startWhisperRecording().then((started) => {
         setIsListening(started);
@@ -388,13 +442,14 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
     stopAudioMeterAndStream();
 
     const recognition = new SpeechCtor();
+    const speechCode = getSpokenLanguageMeta(language).speechCode;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = language;
-    setSpeechStatus(`Starting (${language})...`);
+    recognition.lang = speechCode;
+    setSpeechStatus(`Starting (${speechCode})...`);
 
     recognition.onaudiostart = () => {
-      setSpeechStatus(`Mic open (${language}) — speak now`);
+      setSpeechStatus(`Mic open (${speechCode}) — speak now`);
     };
 
     recognition.onsoundstart = () => {
@@ -409,7 +464,7 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
 
     recognition.onspeechend = () => {
       setMicLevel(15);
-      setSpeechStatus(`Mic open (${language}) — speak now`);
+      setSpeechStatus(`Mic open (${speechCode}) — speak now`);
     };
 
     recognition.onresult = (event) => {
@@ -430,6 +485,15 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
         setTranscript((prev) => `${prev} ${finalChunk}`.replace(/\s+/g, ' ').trim());
       }
       setInterimTranscript(interimChunk.trim());
+
+      if (browserSilenceTimerRef.current !== null) {
+        window.clearTimeout(browserSilenceTimerRef.current);
+      }
+      browserSilenceTimerRef.current = window.setTimeout(() => {
+        if (!userStoppedRef.current) {
+          stopListening();
+        }
+      }, 5000);
     };
 
     recognition.onerror = (event) => {
@@ -501,6 +565,9 @@ export function useSpeechRecognition(defaultLang: SpeechLang = 'en-IN') {
       userStoppedRef.current = true;
       if (restartTimerRef.current !== null) {
         window.clearTimeout(restartTimerRef.current);
+      }
+      if (browserSilenceTimerRef.current !== null) {
+        window.clearTimeout(browserSilenceTimerRef.current);
       }
       if (recognitionRef.current) {
         try {

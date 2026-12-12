@@ -1,4 +1,5 @@
 import { Commitment, CommitmentDraft } from '../types';
+import { detectSpokenLanguage, getPersistedSpokenLang, SpokenLangCode } from './spokenLanguages';
 
 export function normalizeIndianPhone(rawPhone?: string): string | null {
   if (!rawPhone) return null;
@@ -10,6 +11,13 @@ export function normalizeIndianPhone(rawPhone?: string): string | null {
   return null;
 }
 
+function getTimeGreeting(now: Date = new Date()): string {
+  const h = now.getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 function greetingName(salesperson?: string, supplierName?: string): string {
   const cleanSalesperson = salesperson?.trim();
   if (
@@ -17,72 +25,121 @@ function greetingName(salesperson?: string, supplierName?: string): string {
     cleanSalesperson.toLowerCase() !== 'sales representative' &&
     cleanSalesperson.toLowerCase() !== 'salesman'
   ) {
-    return /\b(bhai|ji|sir)\b/i.test(cleanSalesperson)
+    return /\b(bhai|ji|sir|bhau)\b/i.test(cleanSalesperson)
       ? cleanSalesperson
-      : `${cleanSalesperson} bhai`;
+      : `${cleanSalesperson} ji`;
   }
-  return supplierName?.trim() ? `${supplierName.trim()} team` : 'Bhaiya';
+  return supplierName?.trim() ? `${supplierName.trim()} ji` : 'ji';
 }
 
+export type WhatsAppMessageInput = Pick<
+  Commitment | CommitmentDraft,
+  | 'supplierName'
+  | 'salespersonName'
+  | 'productOrIssue'
+  | 'quantity'
+  | 'amountPromised'
+  | 'commitmentText'
+  | 'expectedSettlement'
+  | 'type'
+> & { sourceTranscript?: string };
+
 export function buildWhatsappConfirmationMessage(
-  item: Pick<
-    Commitment | CommitmentDraft,
-    | 'supplierName'
-    | 'salespersonName'
-    | 'productOrIssue'
-    | 'quantity'
-    | 'amountPromised'
-    | 'commitmentText'
-    | 'expectedSettlement'
-    | 'type'
-  >
+  item: WhatsAppMessageInput,
+  explicitLang?: SpokenLangCode
 ): string {
-  const greeting = greetingName(item.salespersonName, item.supplierName);
+  const lang =
+    explicitLang ??
+    detectSpokenLanguage(item.sourceTranscript || '', getPersistedSpokenLang('en-IN'));
+  const name = greetingName(item.salespersonName, item.supplierName);
   const amountStr =
     item.amountPromised !== undefined && item.amountPromised !== ''
       ? `₹${Number(item.amountPromised)}`
       : '';
   const when = (item.expectedSettlement || 'next order').toLowerCase();
+  const detail = item.productOrIssue || item.quantity || 'order adjustment';
+
+  if (lang === 'mr-IN') {
+    const val = amountStr || item.quantity || item.commitmentText || 'अॅडजस्टमेंट';
+    return `नमस्कार ${name}, आजच्या मालातील ${detail} (${val}) पुढच्या ऑर्डरमध्ये अॅडजस्ट करावेत ही विनंती. धन्यवाद!`;
+  }
+
+  if (lang === 'hi-IN' || lang === 'mwr-IN') {
+    const val = amountStr || item.quantity || item.commitmentText || 'एडजस्टमेंट';
+    return `नमस्ते ${name}, आज के माल में ${detail} (${val}) अगले ऑर्डर में एडजस्ट कर दीजिएगा। धन्यवाद!`;
+  }
+
+  if (lang === 'kn-IN') {
+    const val = amountStr || item.quantity || item.commitmentText || 'ಅಡ್ಜಸ್ಟ್‌ಮೆಂಟ್';
+    return `ನಮಸ್ಕಾರ ${name}, ಇಂದಿನ ಸರಕಿನ ${detail} (${val}) ಮುಂದಿನ ಆರ್ಡರ್‌ನಲ್ಲಿ ಅಡ್ಜಸ್ಟ್ ಮಾಡಿ. ಧನ್ಯವಾದಗಳು!`;
+  }
+
+  if (lang === 'ta-IN') {
+    const val = amountStr || item.quantity || item.commitmentText || '';
+    return `வணக்கம் ${name}, இன்றைய ஆர்டரில் ${detail}${val ? ` (${val})` : ''} அடுத்த ஆர்டரில் சரிசெய்யவும். நன்றி!`;
+  }
+
+  if (lang === 'te-IN') {
+    const val = amountStr || item.quantity || item.commitmentText || '';
+    return `నమస్కారం ${name}, ఈరోజు ఆర్డర్‌లో ${detail}${val ? ` (${val})` : ''} తర్వాతి ఆర్డర్‌లో అడ్జస్ట్ చేయండి. ధన్యవాదాలు!`;
+  }
+
+  if (lang === 'gu-IN') {
+    const val = amountStr || item.quantity || item.commitmentText || '';
+    return `નમસ્તે ${name}, આજના માલમાં ${detail}${val ? ` (${val})` : ''} આવતા ઓર્ડરમાં એડજસ્ટ કરશો. આભાર!`;
+  }
+
+  const timeGreeting = getTimeGreeting();
 
   if (item.type === 'damage_adjustment' && amountStr) {
-    const issuePart = item.productOrIssue || item.quantity || 'goods';
-    const normalizedIssue = issuePart.toLowerCase().includes('damaged')
-      ? issuePart.replace(/damaged/i, 'damaged mile')
-      : `${issuePart} damaged mile`;
-    return `${greeting}, aaj ki delivery mein ${normalizedIssue}. As discussed, please adjust ${amountStr} in the ${when}. Sharing this message for confirmation.`;
+    return `${timeGreeting} ${name}, quick note: ${detail} (${amountStr}) to be adjusted in the ${when}. Thank you, looking forward to continuing our business together!`;
   }
 
   if (item.type === 'shortage_credit' && amountStr) {
-    const issuePart = item.productOrIssue || item.quantity || 'items';
-    const normalizedIssue = issuePart.toLowerCase().includes('short')
-      ? issuePart.replace(/short/i, 'kam aaye hain')
-      : `${issuePart} kam aaye hain`;
-    return `${greeting}, aaj ki delivery mein ${normalizedIssue}. As discussed, please adjust ${amountStr} in the ${when}. Sharing this message for confirmation.`;
+    return `${timeGreeting} ${name}, quick note: ${detail} was short in today's delivery (${amountStr}), to be adjusted in the ${when}. Thank you, looking forward to continuing our business together!`;
   }
 
   if (item.type === 'free_scheme') {
     const qty = item.quantity || item.productOrIssue || 'free stock';
-    return `${greeting}, aaj ke order par as discussed ${qty} ${when} mein bhejna hai. Sharing this message for confirmation.`;
+    return `${timeGreeting} ${name}, quick note: please include ${qty} with the ${when}. Thank you, looking forward to continuing our business together!`;
   }
 
-  const detail = item.productOrIssue || item.quantity || 'order adjustment';
-  const promise = item.commitmentText || (amountStr ? `adjust ${amountStr} in ${when}` : `adjust in ${when}`);
-  return `${greeting}, aaj ke order mein ${detail} ke liye as discussed: ${promise}. Sharing this message for confirmation.`;
+  const promise =
+    item.commitmentText || (amountStr ? `adjust ${amountStr} in ${when}` : `adjust in ${when}`);
+  return `${timeGreeting} ${name}, quick note for ${detail}: ${promise.toLowerCase()}. Thank you, looking forward to continuing our business together!`;
 }
 
-export function buildWhatsappReminderMessage(commitment: Commitment): string {
-  const greeting = greetingName(commitment.salespersonName, commitment.supplierName);
+export function buildWhatsappReminderMessage(
+  commitment: Commitment,
+  explicitLang?: SpokenLangCode
+): string {
+  const lang =
+    explicitLang ??
+    detectSpokenLanguage(commitment.sourceTranscript || '', getPersistedSpokenLang('en-IN'));
+  const name = greetingName(commitment.salespersonName, commitment.supplierName);
+  const timeGreeting = getTimeGreeting();
   const valuePart = commitment.amountPromised
     ? `₹${commitment.amountPromised}`
     : commitment.quantity || commitment.commitmentText;
-  const when = (commitment.expectedSettlement || 'next order').toLowerCase();
-  return `${greeting}, gentle reminder — ${commitment.supplierName} ka ${valuePart} (${commitment.productOrIssue}) ${when} mein adjust hona pending hai. Please bill mein adjust kar dijiyega.`;
+
+  if (lang === 'mr-IN') {
+    return `${timeGreeting} ${name}, कृपया आजच्या बिलात ${commitment.productOrIssue} चे ${valuePart} वजा करावेत. धन्यवाद, आपले सहकार्य असेच राहो!`;
+  }
+  if (lang === 'hi-IN' || lang === 'mwr-IN') {
+    return `${timeGreeting} ${name}, कृपया आज के बिल में ${valuePart} (${commitment.productOrIssue}) एडजस्ट कर दीजिएगा। धन्यवाद, उम्मीद है हमारा साथ ऐसे ही बना रहेगा!`;
+  }
+  if (lang === 'kn-IN') {
+    return `${timeGreeting} ${name}, ದಯವಿಟ್ಟು ಇಂದಿನ ಬಿಲ್‌ನಲ್ಲಿ ${valuePart} (${commitment.productOrIssue}) ಅಡ್ಜಸ್ಟ್ ಮಾಡಿ. ಧನ್ಯವಾದಗಳು!`;
+  }
+
+  return `${timeGreeting} ${name}, gentle reminder to adjust ${valuePart} (${commitment.productOrIssue}) in today's bill. Thank you, looking forward to continuing our business together!`;
 }
 
-export function buildWhatsAppUrl(message: string, phone?: string): string {
-  const normalized = normalizeIndianPhone(phone);
-  const encoded = encodeURIComponent(message);
-  return normalized
-    ? `https://wa.me/${normalized}?text=${encoded}`
-    : `https://wa.me/?text=${encoded}`;
+export function buildWhatsAppUrl(message: string, rawPhone?: string): string {
+  const phone = normalizeIndianPhone(rawPhone);
+  const encodedText = encodeURIComponent(message);
+  if (phone) {
+    return `https://wa.me/${phone}?text=${encodedText}`;
+  }
+  return `https://wa.me/?text=${encodedText}`;
 }

@@ -198,6 +198,59 @@ export function useSaathiStore() {
     }
   }, []);
 
+  const applyPartialDeduction = useCallback(
+    (supplierCommitments: Commitment[], deductBudget: number) => {
+      let budget = Number.isFinite(deductBudget) && deductBudget > 0 ? deductBudget : 0;
+      if (budget <= 0 || supplierCommitments.length === 0) return;
+
+      const now = new Date().toISOString();
+      const targetIds = new Set(supplierCommitments.map((c) => c.id));
+
+      setState((prev) => {
+        const extraSettled: Commitment[] = [];
+        const updatedCommitments = prev.commitments.map((c) => {
+          if (!targetIds.has(c.id) || c.status !== 'pending' || budget <= 0) return c;
+          const promised = c.amountPromised ?? 0;
+          if (promised <= 0) return c;
+
+          if (promised <= budget) {
+            budget -= promised;
+            return {
+              ...c,
+              status: 'settled' as const,
+              settledAt: now,
+              amountRecovered: promised,
+            };
+          }
+
+          const deducted = budget;
+          const carried = promised - deducted;
+          budget = 0;
+          extraSettled.push({
+            ...c,
+            id: makeId('com'),
+            amountPromised: deducted,
+            amountRecovered: deducted,
+            commitmentText: `Partial deduction ₹${deducted} applied`,
+            status: 'settled',
+            settledAt: now,
+          });
+          return {
+            ...c,
+            amountPromised: carried,
+            commitmentText: `Adjust ₹${carried} remaining (₹${deducted} deducted)`,
+          };
+        });
+
+        return {
+          ...prev,
+          commitments: [...extraSettled, ...updatedCommitments],
+        };
+      });
+    },
+    []
+  );
+
   const markWhatsappSent = useCallback((commitmentId: string) => {
     const now = new Date().toISOString();
     setState((prev) => ({
@@ -301,6 +354,7 @@ export function useSaathiStore() {
     totalRecoveredAmount,
     confirmDrafts,
     markSettled,
+    applyPartialDeduction,
     markWhatsappSent,
     updateSupplierPhone,
     addSupplier,

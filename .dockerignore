@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.gitignore
+*.apk
+*.pdf
+*.log
+server/db.json
+.DS_Store

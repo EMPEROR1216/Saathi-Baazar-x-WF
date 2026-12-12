@@ -1,4 +1,13 @@
-import { AlertTriangle, AudioLines, Calendar, CheckCircle2, Mic, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  AudioLines,
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Mic,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { TranslationStrings } from '../i18n/translations';
 import { CommitmentDraft, CommitmentType, Supplier } from '../types';
@@ -37,12 +46,14 @@ export function ConfirmationModal({
   onConfirm,
 }: ConfirmationModalProps) {
   const [items, setItems] = useState<CommitmentDraft[]>(drafts);
+  const [activeIndex, setActiveIndex] = useState<number>(0);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [calendarIndex, setCalendarIndex] = useState<number | null>(null);
 
   useEffect(() => {
     setItems(drafts);
     const firstWithMissing = drafts.findIndex((d) => d.missingFields.length > 0);
+    setActiveIndex(firstWithMissing >= 0 ? firstWithMissing : 0);
     setEditingIndex(firstWithMissing >= 0 ? firstWithMissing : null);
   }, [drafts]);
 
@@ -98,7 +109,60 @@ export function ConfirmationModal({
             </button>
           </div>
 
+          {items.length > 1 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-paper border border-paper-border p-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {items.map((d, idx) => {
+                  const isActive = idx === activeIndex;
+                  const hasIssues = d.missingFields.length > 0;
+                  return (
+                    <button
+                      key={d.draftId}
+                      type="button"
+                      onClick={() => setActiveIndex(idx)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'bg-on-paper text-paper'
+                          : 'bg-paper-elevated text-on-paper-muted hover:text-on-paper'
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          hasIssues ? 'bg-amber-accent' : 'bg-emerald-confirm'
+                        }`}
+                      />
+                      <span>
+                        {idx + 1}. {d.supplierName || `Parchee ${idx + 1}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={activeIndex === 0}
+                  onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                  aria-label="Previous Parchee"
+                  className="h-7 w-7 rounded-lg bg-paper-elevated border border-paper-border flex items-center justify-center text-on-paper disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={activeIndex >= items.length - 1}
+                  onClick={() => setActiveIndex((i) => Math.min(items.length - 1, i + 1))}
+                  aria-label="Next Parchee"
+                  className="h-7 w-7 rounded-lg bg-paper-elevated border border-paper-border flex items-center justify-center text-on-paper disabled:opacity-35"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {items.map((item, idx) => {
+            if (idx !== activeIndex) return null;
             const isEditing = editingIndex === idx;
             const amountNum = Number(item.amountPromised);
             const hasAmount =
@@ -335,10 +399,10 @@ export function ConfirmationModal({
 
             <button
               type="button"
-              onClick={() => setEditingIndex(editingIndex === 0 ? null : 0)}
+              onClick={() => setEditingIndex(editingIndex === activeIndex ? null : activeIndex)}
               className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-paper text-on-paper border border-paper-border hover:border-on-paper text-sm font-semibold"
             >
-              {editingIndex !== null ? t.preview : t.edit}
+              {editingIndex === activeIndex ? t.preview : t.edit}
             </button>
 
             <button
@@ -348,7 +412,7 @@ export function ConfirmationModal({
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-xl bg-emerald-confirm text-white text-sm font-semibold hover:opacity-95 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed transition"
             >
               <CheckCircle2 className="h-4 w-4" />
-              {t.confirmSave}
+              {items.length > 1 ? `Confirm & Save All (${items.length})` : t.confirmSave}
             </button>
           </footer>
         </div>

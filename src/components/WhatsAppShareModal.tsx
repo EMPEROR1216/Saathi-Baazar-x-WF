@@ -1,7 +1,29 @@
-import { Check, Copy, ExternalLink, MessageCircle, Phone, X } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  ExternalLink,
+  Image as ImageIcon,
+  MessageCircle,
+  Phone,
+  Share2,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { TranslationStrings } from '../i18n/translations';
 import { Commitment, Supplier } from '../types';
+import {
+  buildParcheeSlipFilename,
+  dataUrlToPngFile,
+  renderParcheeSlipDataUrl,
+} from '../utils/parcheeSlip';
+import {
+  detectSpokenLanguage,
+  getPersistedSpokenLang,
+  SpokenLangCode,
+} from '../utils/spokenLanguages';
 import {
   buildWhatsappConfirmationMessage,
   buildWhatsappReminderMessage,
@@ -12,8 +34,8 @@ import { ParcheeStepper } from './ParcheeStepper';
 
 interface WhatsAppShareModalProps {
   t: TranslationStrings;
-  commitment: Commitment | null;
-  supplier?: Supplier;
+  commitments: Commitment[];
+  suppliers: Supplier[];
   mode: 'confirm' | 'reminder';
   onClose: () => void;
   onSavePhone?: (supplierId: string, phone: string) => void;
@@ -22,33 +44,89 @@ interface WhatsAppShareModalProps {
 
 export function WhatsAppShareModal({
   t,
-  commitment,
-  supplier,
+  commitments,
+  suppliers,
   mode,
   onClose,
   onSavePhone,
   onSent,
 }: WhatsAppShareModalProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [sentIds, setSentIds] = useState<string[]>([]);
+  const [msgLang, setMsgLang] = useState<SpokenLangCode>(() => getPersistedSpokenLang('en-IN'));
   const [message, setMessage] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
   const [copied, setCopied] = useState(false);
+  const [slipDataUrl, setSlipDataUrl] = useState<string | null>(null);
+  const [slipShared, setSlipShared] = useState(false);
+  const [batchSharing, setBatchSharing] = useState(false);
+
+  const commitmentsKey = commitments.map((c) => c.id).join('|');
 
   useEffect(() => {
-    if (!commitment) return;
+    setActiveIndex(0);
+    setSentIds([]);
+  }, [commitmentsKey]);
+
+  const activeCommitment = commitments[activeIndex] ?? commitments[0] ?? null;
+  const activeSupplier = activeCommitment
+    ? suppliers.find(
+        (s) =>
+          s.id === activeCommitment.supplierId ||
+          s.name.toLowerCase() === activeCommitment.supplierName.toLowerCase()
+      )
+    : undefined;
+
+  useEffect(() => {
+    if (!activeCommitment) return;
+    const detected = detectSpokenLanguage(
+      activeCommitment.sourceTranscript || '',
+      getPersistedSpokenLang('en-IN')
+    );
+    setMsgLang(detected);
     setMessage(
       mode === 'reminder'
-        ? buildWhatsappReminderMessage(commitment)
-        : buildWhatsappConfirmationMessage(commitment)
+        ? buildWhatsappReminderMessage(activeCommitment, detected)
+        : buildWhatsappConfirmationMessage(activeCommitment, detected)
     );
-    setPhoneInput(supplier?.phone || '');
+    setPhoneInput(activeSupplier?.phone || '');
     setCopied(false);
-  }, [commitment, supplier?.phone, mode]);
+    setSlipShared(false);
+    setSlipDataUrl(null);
 
-  if (!commitment) return null;
+    let cancelled = false;
+    renderParcheeSlipDataUrl(activeCommitment)
+      .then((url) => {
+        if (!cancelled) setSlipDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setSlipDataUrl(null);
+      });
 
-  const activePhone = phoneInput.trim() || supplier?.phone || '';
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCommitment, activeSupplier?.phone, mode]);
+
+  if (!activeCommitment) return null;
+
+  const activePhone = phoneInput.trim() || activeSupplier?.phone || '';
   const normalizedPhone = normalizeIndianPhone(activePhone);
   const waUrl = buildWhatsAppUrl(message, activePhone);
+
+  const advanceToNextUnsent = (justSentId: string) => {
+    const nextSent = sentIds.includes(justSentId) ? sentIds : [...sentIds, justSentId];
+    setSentIds(nextSent);
+    const nextIdx = commitments.findIndex(
+      (c, idx) => idx > activeIndex && !nextSent.includes(c.id)
+    );
+    if (nextIdx >= 0) {
+      setActiveIndex(nextIdx);
+    } else {
+      const anyUnsent = commitments.findIndex((c) => !nextSent.includes(c.id));
+      if (anyUnsent >= 0) setActiveIndex(anyUnsent);
+    }
+  };
 
   const handleCopy = async () => {
     try {
@@ -60,16 +138,83 @@ export function WhatsAppShareModal({
     }
   };
 
+  const handleDownloadSlip = () => {
+    if (!slipDataUrl || !activeCommitment) return;
+    const link = document.createElement('a');
+    link.href = slipDataUrl;
+    link.download = buildParcheeSlipFilename(activeCommitment);
+    link.click();
+  };
+
+  const handleShareSlip = async () => {
+    if (!slipDataUrl || !activeCommitment) return;
+    const filename = buildParcheeSlipFilename(activeCommitment);
+    try {
+      const file = await dataUrlToPngFile(slipDataUrl, filename);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: `Saathi Parchee · ${activeCommitment.supplierName}`,
+          text: message,
+          files: [file],
+        });
+        setSlipShared(true);
+        if (onSent) onSent(activeCommitment.id);
+        advanceToNextUnsent(activeCommitment.id);
+        return;
+      }
+    } catch {
+      // Fall back to direct PNG download if Web Share is cancelled or unsupported.
+    }
+    handleDownloadSlip();
+  };
+
+  const handleShareOrDownloadAllSlips = async () => {
+    if (commitments.length <= 1 || batchSharing) return;
+    setBatchSharing(true);
+    try {
+      const entries = await Promise.all(
+        commitments.map(async (c) => {
+          const dataUrl = await renderParcheeSlipDataUrl(c);
+          const filename = buildParcheeSlipFilename(c);
+          const file = await dataUrlToPngFile(dataUrl, filename);
+          return { dataUrl, filename, file };
+        })
+      );
+
+      const files = entries.map((e) => e.file);
+      if (navigator.canShare && navigator.canShare({ files })) {
+        await navigator.share({
+          title: `Saathi Parchee (${commitments.length} slips)`,
+          text: commitments.map((c) => buildWhatsappConfirmationMessage(c)).join('\n\n'),
+          files,
+        });
+        return;
+      }
+
+      for (const entry of entries) {
+        const link = document.createElement('a');
+        link.href = entry.dataUrl;
+        link.download = entry.filename;
+        link.click();
+      }
+    } catch {
+      // Ignore user-cancelled share sheet.
+    } finally {
+      setBatchSharing(false);
+    }
+  };
+
   const handleSendClick = () => {
     if (
-      supplier?.id &&
+      activeSupplier?.id &&
       phoneInput.trim() &&
-      phoneInput.trim() !== (supplier.phone || '') &&
+      phoneInput.trim() !== (activeSupplier.phone || '') &&
       onSavePhone
     ) {
-      onSavePhone(supplier.id, phoneInput.trim());
+      onSavePhone(activeSupplier.id, phoneInput.trim());
     }
-    if (onSent) onSent(commitment.id);
+    if (onSent) onSent(activeCommitment.id);
+    advanceToNextUnsent(activeCommitment.id);
   };
 
   return (
@@ -87,10 +232,14 @@ export function WhatsAppShareModal({
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-confirm">
-                {mode === 'reminder' ? t.remindWhatsapp : t.newParchee}
+                {commitments.length > 1
+                  ? `${commitments.length} Parchees · ${sentIds.length}/${commitments.length} Sent`
+                  : mode === 'reminder'
+                    ? t.remindWhatsapp
+                    : t.newParchee}
               </p>
               <h2 className="font-headline text-base font-bold text-on-paper">
-                WhatsApp · {commitment.supplierName}
+                WhatsApp · {activeCommitment.supplierName}
               </h2>
             </div>
           </div>
@@ -107,8 +256,61 @@ export function WhatsAppShareModal({
         <ParcheeStepper activeStep={3} />
 
         <div className="p-5 space-y-4">
+          {/* Batch Supplier Tabs when 2+ Parchees confirmed */}
+          {commitments.length > 1 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-paper-elevated border border-paper-border p-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {commitments.map((c, idx) => {
+                  const isActive = idx === activeIndex;
+                  const isSent = sentIds.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setActiveIndex(idx)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'bg-on-paper text-paper'
+                          : 'bg-paper text-on-paper-muted hover:text-on-paper'
+                      }`}
+                    >
+                      {isSent ? (
+                        <Check className="h-3 w-3 text-emerald-confirm shrink-0" />
+                      ) : (
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-accent shrink-0" />
+                      )}
+                      <span>
+                        {idx + 1}. {c.supplierName}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={activeIndex === 0}
+                  onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                  aria-label="Previous supplier"
+                  className="h-7 w-7 rounded-lg bg-paper border border-paper-border flex items-center justify-center text-on-paper disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={activeIndex >= commitments.length - 1}
+                  onClick={() => setActiveIndex((i) => Math.min(commitments.length - 1, i + 1))}
+                  aria-label="Next supplier"
+                  className="h-7 w-7 rounded-lg bg-paper border border-paper-border flex items-center justify-center text-on-paper disabled:opacity-35"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="rounded-xl bg-paper-elevated border border-paper-border p-4 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <label
                 htmlFor="wa-phone-input"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-on-paper-muted"
@@ -122,7 +324,7 @@ export function WhatsAppShareModal({
                 </span>
               ) : (
                 <span className="text-xs font-semibold text-amber-700">
-                  Optional — enter or pick in WhatsApp
+                  No number saved — enter 10-digit mobile &amp; Save
                 </span>
               )}
             </div>
@@ -135,13 +337,13 @@ export function WhatsAppShareModal({
                 placeholder="e.g. 9876543210 (10-digit mobile)"
                 className="flex-1 rounded-xl border border-paper-border bg-paper px-3.5 py-2.5 text-sm text-on-paper focus:border-on-paper focus:outline-none"
               />
-              {supplier?.id &&
+              {activeSupplier?.id &&
                 phoneInput.trim() &&
-                phoneInput.trim() !== (supplier.phone || '') &&
+                phoneInput.trim() !== (activeSupplier.phone || '') &&
                 onSavePhone && (
                   <button
                     type="button"
-                    onClick={() => onSavePhone(supplier.id, phoneInput.trim())}
+                    onClick={() => onSavePhone(activeSupplier.id, phoneInput.trim())}
                     className="rounded-xl bg-on-paper px-3.5 py-2 text-xs font-semibold text-paper hover:opacity-90"
                   >
                     Save
@@ -151,24 +353,109 @@ export function WhatsAppShareModal({
           </div>
 
           <div>
-            <label
-              htmlFor="wa-message-box"
-              className="block text-xs font-semibold uppercase tracking-wide text-on-paper-muted mb-1.5"
-            >
-              Relationship-Safe Message (Editable)
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <label
+                htmlFor="wa-message-box"
+                className="block text-xs font-semibold uppercase tracking-wide text-on-paper-muted"
+              >
+                WhatsApp Message (Editable)
+              </label>
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    { code: 'en-IN', label: 'EN' },
+                    { code: 'hi-IN', label: 'हिन्दी' },
+                    { code: 'mr-IN', label: 'मराठी' },
+                    { code: 'kn-IN', label: 'ಕನ್ನಡ' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => {
+                      setMsgLang(opt.code);
+                      setMessage(
+                        mode === 'reminder'
+                          ? buildWhatsappReminderMessage(activeCommitment, opt.code)
+                          : buildWhatsappConfirmationMessage(activeCommitment, opt.code)
+                      );
+                    }}
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold border transition-colors ${
+                      msgLang === opt.code
+                        ? 'bg-paper-accent text-on-paper-accent border-paper-accent'
+                        : 'bg-paper text-on-paper-muted border-paper-border hover:text-on-paper'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <textarea
               id="wa-message-box"
-              rows={4}
+              rows={3}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="w-full rounded-xl border border-paper-border bg-paper-elevated/60 px-4 py-3 text-sm text-on-paper leading-relaxed focus:border-on-paper focus:outline-none"
             />
           </div>
 
-          <p className="text-[11px] text-on-paper-muted break-all bg-paper-elevated border border-paper-border rounded-xl px-3 py-2">
-            Link: {waUrl}
-          </p>
+          {/* Shareable Visual Parchee Slip */}
+          <div className="rounded-xl bg-paper-elevated border border-paper-border p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-on-paper-muted">
+                <ImageIcon className="h-3.5 w-3.5 text-paper-accent" />
+                <span>Visual Parchee Slip (PNG)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {slipShared && (
+                  <span className="text-[11px] font-bold text-emerald-confirm">Shared ✓</span>
+                )}
+                {commitments.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={batchSharing}
+                    onClick={handleShareOrDownloadAllSlips}
+                    className="text-[11px] font-bold text-paper-accent hover:underline disabled:opacity-50"
+                  >
+                    {batchSharing ? 'Preparing…' : `All ${commitments.length} Slips (PNG)`}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {slipDataUrl ? (
+              <div className="space-y-2.5">
+                <img
+                  src={slipDataUrl}
+                  alt={`Visual Parchee slip for ${activeCommitment.supplierName}`}
+                  className="w-full rounded-xl border border-paper-border shadow-sm object-contain bg-paper"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadSlip}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-10 px-3 rounded-xl border border-paper-border bg-paper text-xs font-bold text-on-paper hover:border-on-paper transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download PNG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleShareSlip}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-10 px-3 rounded-xl bg-paper-accent text-on-paper-accent text-xs font-bold hover:opacity-95 transition"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span>Share Slip</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="h-24 rounded-xl bg-paper border border-paper-border flex items-center justify-center text-xs text-on-paper-muted">
+                Generating Parchee slip…
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="sticky bottom-0 bg-paper-elevated border-t border-paper-border px-5 py-4 flex flex-col sm:flex-row gap-2.5 rounded-b-2xl">
@@ -198,7 +485,9 @@ export function WhatsAppShareModal({
             className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-whatsapp-green text-white text-sm font-semibold hover:opacity-95 transition"
           >
             <MessageCircle className="h-4 w-4" />
-            {t.whatsappSendBtn}
+            {commitments.length > 1
+              ? `Send #${activeIndex + 1} (${activeCommitment.supplierName})`
+              : t.whatsappSendBtn}
             <ExternalLink className="h-3.5 w-3.5 opacity-80" />
           </a>
         </div>

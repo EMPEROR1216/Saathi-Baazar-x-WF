@@ -1,9 +1,32 @@
-import { Camera, Cpu, Globe, Loader2, Mic, MicOff, Sparkles, Square, X } from 'lucide-react';
-import { ChangeEvent, useEffect, useRef } from 'react';
+import {
+  Camera,
+  Cpu,
+  FileScan,
+  Globe,
+  Loader2,
+  MessageSquareText,
+  Mic,
+  MicOff,
+  Sparkles,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { DEMO_SCENARIOS } from '../data/demoData';
 import { SpeechLang, useSpeechRecognition, VoiceEngine } from '../hooks/useSpeechRecognition';
+import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { TranslationStrings } from '../i18n/translations';
+import { Commitment, Supplier } from '../types';
 import { compressPhotoFile } from '../utils/image';
+import { extractTextFromImage } from '../utils/ocr';
+import { getSpokenLanguageMeta, SPOKEN_LANGUAGES } from '../utils/spokenLanguages';
+import {
+  answerShopQuestion,
+  stripQuestionClauses,
+  VoiceAnswer,
+} from '../utils/voiceAssistant';
 import { ParcheeStepper } from './ParcheeStepper';
 
 interface VoiceCaptureModalProps {
@@ -13,6 +36,12 @@ interface VoiceCaptureModalProps {
   initialTranscript?: string;
   initialPhoto?: string;
   autoStartMic?: boolean;
+  autoScanPhoto?: boolean;
+  suppliers: Supplier[];
+  pendingCommitments: Commitment[];
+  settledCommitments: Commitment[];
+  totalPendingAmount: number;
+  totalRecoveredAmount: number;
   onClose: () => void;
   onPhotoChange: (photoDataUrl?: string) => void;
   onExtract: (transcript: string, photoDataUrl?: string) => void;
@@ -25,6 +54,12 @@ export function VoiceCaptureModal({
   initialTranscript = '',
   initialPhoto,
   autoStartMic = false,
+  autoScanPhoto = false,
+  suppliers,
+  pendingCommitments,
+  settledCommitments,
+  totalPendingAmount,
+  totalRecoveredAmount,
   onClose,
   onPhotoChange,
   onExtract,
@@ -45,20 +80,33 @@ export function VoiceCaptureModal({
     nativeTranscript,
     transcript,
     interimTranscript,
+    language,
+    setLanguage,
     error,
+    setError,
     setTranscript,
     startListening,
     stopListening,
     resetTranscript,
   } = useSpeechRecognition(defaultSpeechLang);
 
+  const { isSpeaking, isMuted, setIsMuted, speak, stopSpeaking } = useSpeechSynthesis();
+  const [voiceAnswer, setVoiceAnswer] = useState<VoiceAnswer | null>(null);
+  const [isScanningOcr, setIsScanningOcr] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const autoStartedRef = useRef(false);
+  const autoScannedRef = useRef(false);
+  const lastAnsweredRef = useRef('');
 
   useEffect(() => {
     if (!isOpen) {
       stopListening();
+      stopSpeaking();
+      setVoiceAnswer(null);
+      lastAnsweredRef.current = '';
       autoStartedRef.current = false;
+      autoScannedRef.current = false;
       return;
     }
 
@@ -71,16 +119,60 @@ export function VoiceCaptureModal({
     if (autoStartMic && !autoStartedRef.current && isSupported) {
       autoStartedRef.current = true;
       startListening();
+    } else if (autoScanPhoto && initialPhoto && !autoScannedRef.current) {
+      autoScannedRef.current = true;
+      void handleScanPhotoOcr(initialPhoto, true);
     }
   }, [
     isOpen,
     initialTranscript,
+    initialPhoto,
     autoStartMic,
+    autoScanPhoto,
     isSupported,
     setTranscript,
     resetTranscript,
     startListening,
     stopListening,
+    stopSpeaking,
+  ]);
+
+  // Automatically answer when Whisper/Browser Speech finishes transcribing a shop-memory question.
+  useEffect(() => {
+    if (!isOpen || isListening || isTranscribing) return;
+    const text = transcript.trim();
+    if (!text || text === lastAnsweredRef.current) return;
+
+    const ans = answerShopQuestion(
+      text,
+      {
+        suppliers,
+        pendingCommitments,
+        settledCommitments,
+        totalPendingAmount,
+        totalRecoveredAmount,
+      },
+      language
+    );
+    if (ans) {
+      lastAnsweredRef.current = text;
+      setVoiceAnswer(ans);
+      speak(ans.spokenText, ans.answerLang, ans.spokenFallback);
+    } else {
+      setVoiceAnswer(null);
+    }
+  }, [
+    isOpen,
+    isListening,
+    isTranscribing,
+    transcript,
+    language,
+    suppliers,
+    pendingCommitments,
+    settledCommitments,
+    totalPendingAmount,
+    totalRecoveredAmount,
+    speak,
   ]);
 
   if (!isOpen) return null;
@@ -91,13 +183,42 @@ export function VoiceCaptureModal({
     if (isListening) {
       stopListening();
     } else {
+      stopSpeaking();
+      setVoiceAnswer(null);
       startListening();
     }
   };
 
   const handleScenarioClick = (scenarioText: string) => {
     if (isListening) stopListening();
+    stopSpeaking();
+    setVoiceAnswer(null);
     setTranscript(scenarioText);
+  };
+
+  const handleScanPhotoOcr = async (photoSrc?: string, autoAdvance = false) => {
+    const src = photoSrc || initialPhoto;
+    if (!src || isScanningOcr) return;
+    setIsScanningOcr(true);
+    setOcrProgress(0);
+    setError(null);
+    try {
+      const scanned = await extractTextFromImage(src, (pct) => setOcrProgress(pct));
+      if (scanned) {
+        if (autoAdvance) {
+          onExtract(stripQuestionClauses(scanned), src);
+          return;
+        }
+        setTranscript((prev) => (prev.trim() ? `${prev.trim()}, ${scanned}` : scanned));
+      } else {
+        setError('Could not read clear text from photo. You can type or speak the details above.');
+      }
+    } catch {
+      setError('Photo OCR failed. You can still type or speak the details above.');
+    } finally {
+      setIsScanningOcr(false);
+      setOcrProgress(null);
+    }
   };
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -106,6 +227,9 @@ export function VoiceCaptureModal({
     try {
       const compressed = await compressPhotoFile(file);
       onPhotoChange(compressed);
+      if (!transcript.trim()) {
+        void handleScanPhotoOcr(compressed);
+      }
     } catch {
       // Keep UI responsive if file cannot be read.
     } finally {
@@ -116,7 +240,8 @@ export function VoiceCaptureModal({
   const handleExtractClick = () => {
     if (!combinedText) return;
     if (isListening) stopListening();
-    onExtract(combinedText, initialPhoto);
+    stopSpeaking();
+    onExtract(stripQuestionClauses(combinedText), initialPhoto);
   };
 
   const handleSwitchEngine = (nextEngine: VoiceEngine) => {
@@ -139,17 +264,36 @@ export function VoiceCaptureModal({
             </p>
             <h2 className="font-headline text-lg font-bold text-on-paper">{t.voiceModalTitle}</h2>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              stopListening();
-              onClose();
-            }}
-            className="h-9 w-9 rounded-full flex items-center justify-center bg-paper border border-paper-border text-on-paper hover:border-on-paper"
-            aria-label="Close voice capture"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!isMuted) stopSpeaking();
+                setIsMuted((m) => !m);
+              }}
+              className="h-9 w-9 rounded-full flex items-center justify-center bg-paper border border-paper-border text-on-paper hover:border-on-paper"
+              aria-label={isMuted ? 'Unmute Saathi voice' : 'Mute Saathi voice'}
+              title={isMuted ? 'Unmute Saathi voice' : 'Mute Saathi voice'}
+            >
+              {isMuted ? (
+                <VolumeX className="h-4 w-4 text-on-paper-muted" />
+              ) : (
+                <Volume2 className={`h-4 w-4 ${isSpeaking ? 'text-paper-accent animate-pulse' : ''}`} />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                stopListening();
+                stopSpeaking();
+                onClose();
+              }}
+              className="h-9 w-9 rounded-full flex items-center justify-center bg-paper border border-paper-border text-on-paper hover:border-on-paper"
+              aria-label="Close voice capture"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <ParcheeStepper activeStep={1} />
@@ -157,9 +301,11 @@ export function VoiceCaptureModal({
         <div className="p-5 space-y-5">
           {/* Voice Engine Switcher + Mic Control */}
           <div className="bg-paper-elevated rounded-2xl p-4 border border-paper-border">
-            <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center justify-between gap-2 mb-2.5">
               <span className="text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
-                Voice Model
+                {engine === 'browser'
+                  ? `Google Voice · ${getSpokenLanguageMeta(language).nativeLabel}`
+                  : 'Whisper AI (Local)'}
               </span>
               <div className="inline-flex rounded-full bg-paper border border-paper-border p-0.5">
                 <button
@@ -172,7 +318,7 @@ export function VoiceCaptureModal({
                   }`}
                 >
                   <Cpu className="h-3 w-3" />
-                  Whisper AI (Local)
+                  Offline Whisper
                 </button>
                 <button
                   type="button"
@@ -184,15 +330,46 @@ export function VoiceCaptureModal({
                   }`}
                 >
                   <Globe className="h-3 w-3" />
-                  Browser Speech
+                  Google Voice
                 </button>
               </div>
+            </div>
+
+            {/* 1-Tap Spoken Language Pill Bar */}
+            <div
+              className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 no-scrollbar"
+              aria-label="Select spoken language"
+            >
+              {SPOKEN_LANGUAGES.map((lang) => {
+                const active = language === lang.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => {
+                      if (isListening) stopListening();
+                      stopSpeaking();
+                      setLanguage(lang.code);
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-paper-accent text-on-paper-accent border-paper-accent'
+                        : 'bg-paper text-on-paper-muted border-paper-border hover:border-on-paper/60 hover:text-on-paper'
+                    }`}
+                  >
+                    {lang.nativeLabel}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex flex-col items-center py-2">
               <div className="relative">
                 {isListening && (
                   <span className="absolute inset-0 rounded-full bg-action-orange/35 animate-pulse-ring" />
+                )}
+                {isSpeaking && !isListening && (
+                  <span className="absolute inset-0 rounded-full bg-paper-accent/35 animate-pulse-ring" />
                 )}
                 <button
                   type="button"
@@ -201,7 +378,9 @@ export function VoiceCaptureModal({
                   className={`relative z-10 h-20 w-20 rounded-full flex items-center justify-center transition active:scale-95 disabled:opacity-60 ${
                     isListening
                       ? 'bg-action-orange text-white'
-                      : 'bg-on-paper text-paper ink-ring hover:opacity-90'
+                      : isSpeaking
+                        ? 'bg-paper-accent text-white ring-8 ring-paper-accent/20'
+                        : 'bg-on-paper text-paper ink-ring hover:opacity-90'
                   }`}
                   aria-label={isListening ? 'Stop recording' : 'Start recording'}
                 >
@@ -217,15 +396,17 @@ export function VoiceCaptureModal({
                 </button>
               </div>
               <p className="mt-4 text-sm font-semibold text-on-paper text-center">
-                {isTranscribing
-                  ? modelProgress !== null
-                    ? `Loading Whisper AI (${modelProgress}%)...`
-                    : speechStatus || 'Transcribing your voice...'
-                  : isListening
-                    ? engine === 'whisper'
-                      ? 'Recording... tap Stop to transcribe'
-                      : t.voiceListening
-                    : t.voiceTapPrompt}
+                {isSpeaking
+                  ? 'Saathi is speaking...'
+                  : isTranscribing
+                    ? modelProgress !== null
+                      ? `Loading Whisper AI (${modelProgress}%)...`
+                      : speechStatus || 'Transcribing your voice...'
+                    : isListening
+                      ? engine === 'browser'
+                        ? 'Recording... pause 5s or tap Stop'
+                        : 'Recording... pause 1.6s or tap Stop'
+                      : 'Tap mic to log a promise or ask a question'}
               </p>
 
               {(isListening || isTranscribing) && (
@@ -297,6 +478,44 @@ export function VoiceCaptureModal({
             )}
           </div>
 
+          {/* Saathi Voice Answer Card (for spoken Q&A like "Sharma ka kitna baaki hai?") */}
+          {voiceAnswer && (
+            <div className="rounded-2xl bg-paper-accent/10 border border-paper-accent/40 p-4 space-y-1.5 animate-apple-sheet">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-paper-accent">
+                  <MessageSquareText className="h-3.5 w-3.5" />
+                  Saathi Memory Answer
+                </span>
+                <div className="flex items-center gap-3">
+                  {voiceAnswer.hasFollowUpPromise && (
+                    <button
+                      type="button"
+                      onClick={() => onExtract(stripQuestionClauses(combinedText), initialPhoto)}
+                      className="text-xs font-bold text-emerald-confirm hover:underline"
+                    >
+                      Log Promise Too →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speak(voiceAnswer.spokenText, voiceAnswer.answerLang, voiceAnswer.spokenFallback)
+                    }
+                    className="text-xs font-bold text-paper-accent hover:underline"
+                  >
+                    Replay Voice
+                  </button>
+                </div>
+              </div>
+              <p className="font-headline text-base font-bold text-on-paper">
+                {voiceAnswer.headline}
+              </p>
+              <p className="text-sm text-on-paper-muted leading-relaxed">
+                {voiceAnswer.spokenText}
+              </p>
+            </div>
+          )}
+
           {/* Spoken Language Verification (shown when distinct from English translation) */}
           {nativeTranscript && nativeTranscript.trim() !== combinedText.trim() && (
             <div className="rounded-xl bg-paper-elevated border border-paper-border px-4 py-3 space-y-1">
@@ -357,11 +576,13 @@ export function VoiceCaptureModal({
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-on-paper">{t.snapProof}</p>
                 <p className="text-xs text-on-paper-muted truncate">
-                  {initialPhoto ? t.photoReady : 'Attach photo of damaged carton or parchee'}
+                  {initialPhoto
+                    ? 'Photo attached (OCR works best on printed bills)'
+                    : 'Attach photo of bill, damaged carton, or parchee'}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -371,13 +592,33 @@ export function VoiceCaptureModal({
                 className="hidden"
               />
               {initialPhoto && (
-                <button
-                  type="button"
-                  onClick={() => onPhotoChange(undefined)}
-                  className="text-xs font-semibold text-action-orange px-2 py-1"
-                >
-                  Remove
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={isScanningOcr}
+                    onClick={() => handleScanPhotoOcr()}
+                    className="inline-flex items-center gap-1 rounded-full bg-paper-accent text-on-paper-accent px-3 py-1.5 text-xs font-bold hover:opacity-95 disabled:opacity-60"
+                  >
+                    {isScanningOcr ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>{ocrProgress !== null ? `OCR ${ocrProgress}%` : 'Scanning...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileScan className="h-3.5 w-3.5" />
+                        <span>Scan Bill (OCR)</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onPhotoChange(undefined)}
+                    className="text-xs font-semibold text-action-orange px-2 py-1"
+                  >
+                    Remove
+                  </button>
+                </>
               )}
               <button
                 type="button"

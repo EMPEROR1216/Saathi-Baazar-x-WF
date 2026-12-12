@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ChangeEvent, useRef, useState } from 'react';
+import { BeforeYouPayCard } from '../components/BeforeYouPayCard';
 import { DEMO_SCENARIOS } from '../data/demoData';
 import { TranslationStrings } from '../i18n/translations';
 import { Commitment, CommitmentType, NavTab } from '../types';
@@ -27,6 +28,9 @@ interface HomePageProps {
   onOpenVoice: (autoStartMic?: boolean) => void;
   onSelectScenario: (transcript: string) => void;
   onRemind: (commitment: Commitment) => void;
+  onQuickSettle: (commitment: Commitment) => void;
+  onSettleAll: (commitments: Commitment[]) => void;
+  onPartialSettle: (commitments: Commitment[], deductAmount: number) => void;
   onNavigate: (tab: NavTab) => void;
 }
 
@@ -49,6 +53,9 @@ export function HomePage({
   onOpenVoice,
   onSelectScenario,
   onRemind,
+  onQuickSettle,
+  onSettleAll,
+  onPartialSettle,
   onNavigate,
 }: HomePageProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -225,6 +232,15 @@ export function HomePage({
           )}
         </div>
       </div>
+
+      {/* Before You Pay — Instant Counter Check */}
+      <BeforeYouPayCard
+        pendingCommitments={pendingCommitments}
+        onQuickSettle={onQuickSettle}
+        onSettleAll={onSettleAll}
+        onPartialSettle={onPartialSettle}
+        onRemind={onRemind}
+      />
 
       {/* UntitledUI Card Header + Interactive Scenario Carousel */}
       <section

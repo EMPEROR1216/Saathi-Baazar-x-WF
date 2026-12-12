@@ -10,6 +10,7 @@ import { PendingPage } from './pages/PendingPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 import { useSaathiStore } from './store/useSaathiStore';
 import { Commitment, CommitmentDraft, NavTab } from './types';
+import { extractTextFromImage } from './utils/ocr';
 import { parseTranscriptToDrafts } from './utils/parser';
 
 export function App() {
@@ -23,6 +24,7 @@ export function App() {
     totalRecoveredAmount,
     confirmDrafts,
     markSettled,
+    applyPartialDeduction,
     markWhatsappSent,
     updateSupplierPhone,
     addSupplier,
@@ -34,10 +36,11 @@ export function App() {
   const [autoStartMic, setAutoStartMic] = useState(false);
   const [voiceInitialText, setVoiceInitialText] = useState('');
   const [attachedPhoto, setAttachedPhoto] = useState<string | undefined>(undefined);
+  const [isScanningPhoto, setIsScanningPhoto] = useState(false);
 
   const [draftsToConfirm, setDraftsToConfirm] = useState<CommitmentDraft[]>([]);
   const [whatsappState, setWhatsappState] = useState<{
-    commitment: Commitment;
+    commitments: Commitment[];
     mode: 'confirm' | 'reminder';
   } | null>(null);
   const [settlingCommitment, setSettlingCommitment] = useState<Commitment | null>(null);
@@ -97,12 +100,33 @@ export function App() {
     setDraftsToConfirm(parsed);
   };
 
+  const handleSnapProofDirect = async (photoDataUrl?: string) => {
+    setAttachedPhoto(photoDataUrl);
+    if (!photoDataUrl) return;
+    setIsScanningPhoto(true);
+    try {
+      const scanned = await extractTextFromImage(photoDataUrl);
+      if (scanned) {
+        const parsed = parseTranscriptToDrafts(scanned, suppliers, photoDataUrl);
+        if (parsed.length > 0) {
+          setDraftsToConfirm(parsed);
+          return;
+        }
+      }
+      openVoiceModal(false, scanned || '');
+    } catch {
+      openVoiceModal(false, '');
+    } finally {
+      setIsScanningPhoto(false);
+    }
+  };
+
   const handleConfirmSave = (confirmed: CommitmentDraft[]) => {
     const saved = confirmDrafts(confirmed);
     setDraftsToConfirm([]);
     setAttachedPhoto(undefined);
-    if (saved[0]) {
-      setWhatsappState({ commitment: saved[0], mode: 'confirm' });
+    if (saved.length > 0) {
+      setWhatsappState({ commitments: saved, mode: 'confirm' });
     }
   };
 
@@ -111,13 +135,23 @@ export function App() {
     setSettlingCommitment(null);
   };
 
-  const activeWhatsappSupplier = whatsappState
-    ? suppliers.find(
-        (s) =>
-          s.id === whatsappState.commitment.supplierId ||
-          s.name.toLowerCase() === whatsappState.commitment.supplierName.toLowerCase()
-      )
-    : undefined;
+  const handleQuickSettle = (commitment: Commitment) => {
+    if (commitment.amountPromised !== undefined && commitment.amountPromised > 0) {
+      markSettled(commitment.id, commitment.amountPromised);
+      return;
+    }
+    if (commitment.quantity?.trim()) {
+      markSettled(commitment.id, 0);
+      return;
+    }
+    setSettlingCommitment(commitment);
+  };
+
+  const handleSettleAllForSupplier = (supplierCommitments: Commitment[]) => {
+    for (const item of supplierCommitments) {
+      markSettled(item.id, item.amountPromised ?? 0);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-paper text-on-paper flex flex-col justify-between">
@@ -244,10 +278,13 @@ export function App() {
               totalRecoveredAmount={totalRecoveredAmount}
               pendingCommitments={pendingCommitments}
               attachedPhoto={attachedPhoto}
-              onAttachPhoto={setAttachedPhoto}
+              onAttachPhoto={handleSnapProofDirect}
               onOpenVoice={(startMic) => openVoiceModal(Boolean(startMic), '')}
               onSelectScenario={handleSelectScenarioDirect}
-              onRemind={(c) => setWhatsappState({ commitment: c, mode: 'reminder' })}
+              onRemind={(c) => setWhatsappState({ commitments: [c], mode: 'reminder' })}
+              onQuickSettle={handleQuickSettle}
+              onSettleAll={handleSettleAllForSupplier}
+              onPartialSettle={applyPartialDeduction}
               onNavigate={setActiveTab}
             />
           )}
@@ -257,7 +294,7 @@ export function App() {
               t={t}
               pendingCommitments={pendingCommitments}
               settledCommitments={settledCommitments}
-              onRemind={(c) => setWhatsappState({ commitment: c, mode: 'reminder' })}
+              onRemind={(c) => setWhatsappState({ commitments: [c], mode: 'reminder' })}
               onSettle={(c) => setSettlingCommitment(c)}
               onStartVoice={() => openVoiceModal(false, '')}
             />
@@ -271,7 +308,7 @@ export function App() {
               onAddSupplier={addSupplier}
               onUpdatePhone={updateSupplierPhone}
               onSettle={(c) => setSettlingCommitment(c)}
-              onRemind={(c) => setWhatsappState({ commitment: c, mode: 'reminder' })}
+              onRemind={(c) => setWhatsappState({ commitments: [c], mode: 'reminder' })}
               onResetDemo={resetDemoData}
             />
           )}
@@ -327,6 +364,11 @@ export function App() {
         initialTranscript={voiceInitialText}
         initialPhoto={attachedPhoto}
         autoStartMic={autoStartMic}
+        suppliers={suppliers}
+        pendingCommitments={pendingCommitments}
+        settledCommitments={settledCommitments}
+        totalPendingAmount={totalPendingAmount}
+        totalRecoveredAmount={totalRecoveredAmount}
         onClose={() => setVoiceOpen(false)}
         onPhotoChange={setAttachedPhoto}
         onExtract={handleExtractTranscript}
@@ -342,8 +384,8 @@ export function App() {
 
       <WhatsAppShareModal
         t={t}
-        commitment={whatsappState?.commitment ?? null}
-        supplier={activeWhatsappSupplier}
+        commitments={whatsappState?.commitments ?? []}
+        suppliers={suppliers}
         mode={whatsappState?.mode ?? 'confirm'}
         onClose={() => setWhatsappState(null)}
         onSavePhone={updateSupplierPhone}
@@ -356,6 +398,33 @@ export function App() {
         onClose={() => setSettlingCommitment(null)}
         onConfirmSettle={handleConfirmSettle}
       />
+
+      {isScanningPhoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-on-paper/45 backdrop-blur-md p-4"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="animate-apple-sheet w-full max-w-sm rounded-2xl bg-paper-elevated border border-paper-border shadow-2xl p-6 flex flex-col items-center text-center gap-3">
+            {attachedPhoto && (
+              <img
+                src={attachedPhoto}
+                alt="Scanning Parchee"
+                className="h-20 w-20 rounded-xl object-cover border border-paper-border"
+              />
+            )}
+            <div className="h-6 w-6 rounded-full border-2 border-paper-accent border-t-transparent animate-spin" />
+            <div>
+              <p className="font-headline text-base font-bold text-on-paper">
+                Scanning Parchee Photo…
+              </p>
+              <p className="text-xs text-on-paper-muted mt-0.5">
+                Extracting suppliers, items &amp; amounts
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
