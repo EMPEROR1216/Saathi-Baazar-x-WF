@@ -3,19 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --color-paper: 251 246 234;
-  --color-on-paper: 24 24 27;
-  --color-paper-elevated: 255 253 247;
-  --color-on-paper-muted: 87 83 78;
-  --color-paper-border: 214 205 190;
+  --color-paper: 252 234 232;
+  --color-on-paper: 17 17 17;
+  --color-paper-elevated: 255 255 255;
+  --color-on-paper-muted: 82 82 91;
+  --color-paper-border: 229 207 205;
 }
 
 .dark {
-  --color-paper: 26 22 18;
-  --color-on-paper: 247 242 231;
-  --color-paper-elevated: 38 33 28;
-  --color-on-paper-muted: 201 191 169;
-  --color-paper-border: 74 64 52;
+  --color-paper: 18 19 23;
+  --color-on-paper: 248 250 252;
+  --color-paper-elevated: 28 30 36;
+  --color-on-paper-muted: 161 161 170;
+  --color-paper-border: 63 63 70;
 }
 
 @layer base {
@@ -36,8 +36,12 @@
   h1,
   h2,
   h3 {
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: 'Syne', 'Instrument Sans', system-ui, sans-serif;
   }
+}
+
+.font-syne {
+  font-family: 'Syne', 'Instrument Sans', system-ui, sans-serif;
 }
 
 .ink-shadow {

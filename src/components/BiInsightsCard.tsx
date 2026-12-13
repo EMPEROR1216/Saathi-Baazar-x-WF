@@ -49,7 +49,7 @@ export function BiInsightsCard({
   return (
     <section
       aria-label="Counter BI and supplier relationship insights"
-      className="w-full rounded-xl bg-paper-elevated border-2 border-on-paper ink-shadow-sm p-4 sm:p-5 flex flex-col gap-4 text-left animate-apple-enter"
+      className="w-full rounded-2xl bg-paper-elevated border border-on-paper/15 p-4 sm:p-6 flex flex-col gap-4 text-left animate-apple-enter"
       style={{ animationDelay: '120ms' }}
     >
       {/* Header + Recovery Rate */}

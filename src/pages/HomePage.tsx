@@ -91,208 +91,180 @@ export function HomePage({
 
   return (
     <>
-      {/* Full-Width Compact Summary & Reminder Strip (matches Header width) */}
-      <section
-        aria-label="Counter summary and reminder"
-        className="w-full px-4 sm:px-8 lg:px-10 py-2.5 border-b border-paper-border bg-paper/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-left animate-apple-enter"
-        style={{ animationDelay: '10ms' }}
-      >
-        <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-7">
-          <button
-            type="button"
-            onClick={() => onNavigate('pending')}
-            className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-1.5 hover:opacity-80 transition-opacity text-left whitespace-nowrap"
-          >
-            <span className="text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
-              {t.metricPending}
-            </span>
-            <span className="font-headline text-base sm:text-lg font-extrabold text-on-paper tabular-nums">
-              {formatINR(totalPendingAmount)}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('pending')}
-            className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-1.5 hover:opacity-80 transition-opacity text-left whitespace-nowrap"
-          >
-            <span className="text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
-              {t.metricOpen}
-            </span>
-            <span className="text-sm sm:text-base font-bold text-on-paper tabular-nums whitespace-nowrap">
-              {openCommitmentsCount}{' '}
-              {openCommitmentsCount === 1 ? t.metricPromiseSingular : t.metricPromisePlural}
-            </span>
-          </button>
-
-          <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-1.5 text-left whitespace-nowrap">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-on-paper-muted">
-              {t.metricRecovered}
-            </span>
-            <span className="font-headline text-base sm:text-lg font-extrabold text-emerald-confirm tabular-nums">
-              {formatINR(totalRecoveredAmount)}
-            </span>
-          </div>
+      {/* Two26 Studio Centered Hero */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-6 text-center space-y-4 animate-apple-enter">
+        <div className="flex items-center justify-between max-w-2xl mx-auto text-[11px] font-semibold text-on-paper-muted uppercase tracking-widest">
+          <span>{t.eyebrow}</span>
+          <span>11 Indian Languages · Zero Login</span>
         </div>
 
+        <h1 className="font-syne font-extrabold text-4xl sm:text-6xl leading-[1.02] tracking-tight text-two-orange uppercase">
+          {t.heroTitle}
+        </h1>
+
+        <p className="text-sm sm:text-base text-on-paper-muted max-w-xl mx-auto pt-1">
+          {t.heroSubtitle}
+        </p>
+
+        {/* Primary Action Pills */}
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handlePhotoSelect}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => onOpenVoice(true)}
+            aria-label={t.heroTitle}
+            className="pl-5 pr-2 py-2 rounded-full bg-two-orange text-white text-sm font-semibold flex items-center gap-3 hover:opacity-95 transition-opacity shadow-sm"
+          >
+            <Mic className="h-4 w-4" />
+            <span>{t.heroTitle}</span>
+            <span className="w-7 h-7 rounded-full bg-white text-two-ink flex items-center justify-center text-xs font-bold">
+              ●
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="px-5 py-3 rounded-full bg-paper-elevated border border-on-paper/20 text-on-paper text-sm font-semibold hover:border-on-paper transition-colors inline-flex items-center gap-2"
+          >
+            <Camera className="h-4 w-4" />
+            <span>{attachedPhoto ? t.photoReady : t.snapProof}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenVoice(false)}
+            className="px-5 py-3 rounded-full bg-on-paper text-paper text-sm font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-2"
+          >
+            <Sparkles className="h-4 w-4 text-two-orange-bright" />
+            <span>{t.newVoiceParchee}</span>
+          </button>
+
+          {attachedPhoto && (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-paper-elevated border border-on-paper/20">
+              <img
+                src={attachedPhoto}
+                alt="Attached proof"
+                className="h-6 w-6 rounded-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => onAttachPhoto(undefined)}
+                className="text-xs font-bold text-on-paper-muted hover:text-on-paper"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Signature Two26 Marquee Strip */}
+      <div className="bg-two-ink text-white py-3 overflow-hidden">
+        <div className="max-w-6xl mx-auto px-6 flex items-center justify-between gap-6 font-mono text-[11px] uppercase tracking-widest overflow-x-auto whitespace-nowrap">
+          <span className="text-two-orange-bright">LET&apos;S MAKE IT MAKE SENSE</span>
+          <span>•</span>
+          <span>HINGLISH &amp; 11-LANG VOICE MEMORY</span>
+          <span>•</span>
+          <span className="text-two-orange-bright">WHATSAPP PNG SLIPS INCLUDED</span>
+          <span>•</span>
+          <span>ALLERGIC TO FORGOTTEN DUES</span>
+        </div>
+      </div>
+
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-7 pb-6 flex flex-col gap-6 text-left">
+        {/* Amber Reminder Strip */}
         {topReminder && (
           <button
             type="button"
             onClick={() => onRemind(topReminder)}
-            className="uui-pill group w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2.5 px-3.5 py-1.5 rounded-full bg-paper-elevated border border-paper-border hover:border-on-paper text-on-paper text-left shrink-0"
+            className="w-full p-4 rounded-2xl bg-paper-elevated border border-on-paper/15 hover:border-on-paper transition-colors flex flex-wrap items-center justify-between gap-4 text-left"
           >
-            <span className="inline-flex items-center gap-2 min-w-0">
-              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-accent opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-accent" />
+            <div className="flex items-center gap-3.5">
+              <span className="w-9 h-9 rounded-full bg-two-amber border border-two-ink/20 flex items-center justify-center font-bold text-two-ink shrink-0">
+                !
               </span>
-              <span className="text-xs font-bold whitespace-nowrap">{topReminder.supplierName}</span>
-              <span className="text-xs font-semibold text-on-paper-muted tabular-nums whitespace-nowrap">
-                {topReminder.amountPromised
-                  ? `${formatINR(topReminder.amountPromised)} ${t.dueLabel}`
-                  : t.dueLabel}
-              </span>
+              <div>
+                <p className="font-semibold text-sm text-on-paper">
+                  {topReminder.supplierName} ·{' '}
+                  {topReminder.amountPromised ? `${formatINR(topReminder.amountPromised)} ${t.dueLabel}` : t.dueLabel}
+                </p>
+                <p className="text-xs text-on-paper-muted">
+                  {topReminder.productOrIssue} · Polite WhatsApp reminder ready
+                </p>
+              </div>
+            </div>
+            <span className="px-4 py-2 rounded-full bg-paper border border-on-paper/15 text-xs font-semibold text-on-paper inline-flex items-center gap-1.5">
+              <span>Remind</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-on-paper transition-transform duration-200 group-hover:translate-x-1" />
           </button>
         )}
-      </section>
 
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-9 pb-6 flex flex-col gap-7 text-left">
-        {/* Asymmetric Craft Editorial Hero (12-column grid) */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center animate-apple-enter">
-          {/* Left 7 Columns: Tilted Stamp + Two-Tone Fraunces Serif + Ink Buttons */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="inline-block -rotate-1 px-3 py-1 bg-craft-amber-soft border-2 border-on-paper ink-shadow-sm">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-craft-ink">
-                {t.eyebrow} · 11 Indian Languages
-              </span>
+        {/* 3 Compact Studio Metric Cards */}
+        <section aria-label="Counter Metrics" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <button
+            type="button"
+            onClick={() => onNavigate('pending')}
+            className="p-5 rounded-2xl bg-paper-elevated border border-on-paper/15 hover:border-on-paper transition-colors flex items-center justify-between text-left"
+          >
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-on-paper-muted">
+                {t.metricPending}
+              </p>
+              <p className="font-syne font-extrabold text-3xl text-two-orange tabular-nums mt-1">
+                {formatINR(totalPendingAmount)}
+              </p>
             </div>
+            <span className="px-3 py-1 rounded-full bg-two-amber text-xs font-semibold text-two-ink">
+              Due Next
+            </span>
+          </button>
 
-            <h1 className="font-serif font-bold text-4xl sm:text-[50px] sm:leading-[54px] tracking-tight text-balance">
-              <span className="text-craft-terracotta">
-                {t.heroTitle.split(' ').slice(0, 2).join(' ')}{' '}
-              </span>
-              <span className="text-craft-cobalt dark:text-sky-400 italic">
-                {t.heroTitle.split(' ').slice(2).join(' ') || ''}
-              </span>
-            </h1>
-
-            <p className="text-sm sm:text-base font-medium leading-relaxed text-on-paper-muted max-w-xl">
-              {t.heroSubtitle}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handlePhotoSelect}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => onOpenVoice(true)}
-                aria-label={t.heroTitle}
-                className="ink-btn px-6 py-3.5 rounded-md bg-craft-terracotta border-2 border-on-paper text-white font-bold text-sm sm:text-base inline-flex items-center gap-3"
-              >
-                <Mic className="h-5 w-5 stroke-[2.2]" />
-                <span>{t.heroTitle}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="ink-btn px-5 py-3.5 rounded-md bg-paper-elevated border-2 border-on-paper text-on-paper font-bold text-sm inline-flex items-center gap-2"
-              >
-                <Camera className="h-[18px] w-[18px]" />
-                <span>{attachedPhoto ? t.photoReady : t.snapProof}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onOpenVoice(false)}
-                className="px-4 py-3 rounded-md bg-craft-amber-soft border-2 border-on-paper text-craft-ink font-mono text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="h-4 w-4 text-craft-terracotta" />
-                <span>{t.newVoiceParchee}</span>
-              </button>
-
-              {attachedPhoto && (
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-paper-elevated border-2 border-on-paper">
-                  <img
-                    src={attachedPhoto}
-                    alt="Attached proof"
-                    className="h-6 w-6 rounded-sm object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onAttachPhoto(undefined)}
-                    className="font-mono text-xs font-bold text-on-paper-muted hover:text-on-paper"
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
+          <button
+            type="button"
+            onClick={() => onNavigate('pending')}
+            className="p-5 rounded-2xl bg-paper-elevated border border-on-paper/15 hover:border-on-paper transition-colors flex items-center justify-between text-left"
+          >
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-on-paper-muted">
+                {t.metricOpen}
+              </p>
+              <p className="font-syne font-extrabold text-3xl text-on-paper tabular-nums mt-1">
+                {openCommitmentsCount}{' '}
+                {openCommitmentsCount === 1 ? t.metricPromiseSingular : t.metricPromisePlural}
+              </p>
             </div>
-          </div>
+            <span className="px-3 py-1 rounded-full bg-paper text-xs font-semibold text-on-paper">
+              Active
+            </span>
+          </button>
 
-          {/* Right 5 Columns: Tactile Counter Ledger Snapshot Card */}
-          <div className="lg:col-span-5">
-            <div className="rounded-xl bg-paper-elevated border-2 border-on-paper ink-shadow p-5 flex flex-col gap-4">
-              <div className="flex items-center justify-between border-b-2 border-paper-border pb-3">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-on-paper-muted">
-                  Today&apos;s Counter Ledger
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('analytics')}
-                  className="font-mono text-[11px] font-bold text-craft-terracotta hover:underline"
-                >
-                  Open BI →
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('pending')}
-                  className="p-3 rounded-lg bg-paper border border-paper-border text-left hover:border-on-paper transition-colors"
-                >
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-on-paper-muted block">
-                    {t.metricPending}
-                  </span>
-                  <span className="font-serif text-2xl font-bold text-craft-terracotta tabular-nums">
-                    {formatINR(totalPendingAmount)}
-                  </span>
-                </button>
-                <div className="p-3 rounded-lg bg-paper border border-paper-border text-left">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-on-paper-muted block">
-                    {t.metricRecovered}
-                  </span>
-                  <span className="font-serif text-2xl font-bold text-emerald-confirm tabular-nums">
-                    {formatINR(totalRecoveredAmount)}
-                  </span>
-                </div>
-              </div>
-
-              {topReminder && (
-                <button
-                  type="button"
-                  onClick={() => onRemind(topReminder)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-craft-amber-soft border-2 border-on-paper text-craft-ink flex items-center justify-between gap-2 hover:opacity-95 transition-opacity"
-                >
-                  <span className="text-xs font-bold truncate">
-                    Next Due: {topReminder.supplierName} (
-                    {topReminder.amountPromised ? formatINR(topReminder.amountPromised) : t.dueLabel})
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                </button>
-              )}
+          <button
+            type="button"
+            onClick={() => onNavigate('analytics')}
+            className="p-5 rounded-2xl bg-paper-elevated border border-on-paper/15 hover:border-on-paper transition-colors flex items-center justify-between text-left"
+          >
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-on-paper-muted">
+                {t.metricRecovered}
+              </p>
+              <p className="font-syne font-extrabold text-3xl text-two-green tabular-nums mt-1">
+                {formatINR(totalRecoveredAmount)}
+              </p>
             </div>
-          </div>
+            <span className="px-3 py-1 rounded-full bg-two-green text-xs font-semibold text-white">
+              BI ↗
+            </span>
+          </button>
         </section>
 
       {/* Before You Pay — Instant Counter Check */}

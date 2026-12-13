@@ -196,42 +196,21 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-paper text-on-paper flex flex-col justify-between">
-      {/* Craft Counter Editorial Header */}
-      <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur border-b-2 border-on-paper">
+      {/* Two26 Studio Header */}
+      <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur border-b border-on-paper/10">
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
-          {/* Far-Left Brand */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className="flex items-center gap-3 text-left shrink-0 group"
-          >
-            <img
-              src="/icon-192.png"
-              alt="Saathi Parchee"
-              className="w-10 h-10 rounded-md object-cover border-2 border-on-paper ink-shadow-sm transition-transform duration-200 group-hover:scale-105"
-            />
-            <div>
-              <span className="font-serif text-xl font-bold text-on-paper tracking-tight block leading-none">
-                {t.brandName}
-              </span>
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-on-paper-muted block mt-1">
-                Counter Memory
-              </span>
-            </div>
-          </button>
-
-          {/* Center Mono-Uppercase Editorial Navigation (Desktop) */}
+          {/* Left Pill Nav (Desktop) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7"
+            className="hidden md:flex items-center gap-2"
           >
             <button
               type="button"
               onClick={() => setActiveTab('home')}
-              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
                 activeTab === 'home'
-                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
-                  : 'text-on-paper-muted hover:text-on-paper'
+                  ? 'bg-on-paper text-paper'
+                  : 'bg-paper-elevated text-on-paper border border-on-paper/15 hover:border-on-paper'
               }`}
             >
               <Home className="h-3.5 w-3.5" />
@@ -240,16 +219,16 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('pending')}
-              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
                 activeTab === 'pending'
-                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
-                  : 'text-on-paper-muted hover:text-on-paper'
+                  ? 'bg-on-paper text-paper'
+                  : 'bg-paper-elevated text-on-paper border border-on-paper/15 hover:border-on-paper'
               }`}
             >
               <ClipboardList className="h-3.5 w-3.5" />
               <span>{t.navPending}</span>
               {openCommitmentsCount > 0 && (
-                <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-sm bg-craft-terracotta text-white tabular-nums leading-none">
+                <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-two-orange text-white tabular-nums leading-none">
                   {openCommitmentsCount}
                 </span>
               )}
@@ -257,10 +236,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('suppliers')}
-              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
                 activeTab === 'suppliers'
-                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
-                  : 'text-on-paper-muted hover:text-on-paper'
+                  ? 'bg-on-paper text-paper'
+                  : 'bg-paper-elevated text-on-paper border border-on-paper/15 hover:border-on-paper'
               }`}
             >
               <Users className="h-3.5 w-3.5" />
@@ -269,16 +248,27 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('analytics')}
-              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
                 activeTab === 'analytics'
-                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
-                  : 'text-on-paper-muted hover:text-on-paper'
+                  ? 'bg-on-paper text-paper'
+                  : 'bg-paper-elevated text-on-paper border border-on-paper/15 hover:border-on-paper'
               }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
               <span>Analytics</span>
             </button>
           </nav>
+
+          {/* Center Wordmark */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('home')}
+            className="flex items-center gap-2.5 text-left shrink-0 group"
+          >
+            <span className="font-syne font-extrabold text-xl tracking-tight text-two-orange uppercase">
+              {t.brandName}
+            </span>
+          </button>
 
           {/* Far-Right Controls: 5-Language Switcher + Dark/Light Toggle */}
           <div className="flex items-center gap-2.5 shrink-0 justify-self-end">
