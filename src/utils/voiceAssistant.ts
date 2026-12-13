@@ -1,4 +1,5 @@
 import { Commitment, CommitmentDraft, Supplier } from '../types';
+import { computeShopBiSummary, RelationshipHealth } from './biAnalytics';
 import { formatINR } from './format';
 import { detectSpokenLanguage, SpokenLangCode } from './spokenLanguages';
 
@@ -20,7 +21,7 @@ export interface VoiceAnswer {
 }
 
 const QUESTION_CUES =
-  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|what\s+is|what\s+can\s+you|who\s+owes|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|remaining|left|owe|owes|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
+  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|what\s+is|what\s+can\s+you|who\s+owes|which\s+(?:distributor|supplier)|who\s+is\s+(?:my|the)|slowest|delayed|reliable|top\s+risk|most\s+damag|recovery\s+rate|leakage|analytics|bi\s+insight|relationship|rishta|bharosa|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|remaining|left|owe|owes|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|रिश्ता|भरोसा|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
 
 const GREETING_CUES =
   /^(?:hello|hi|hey|good\s+(?:morning|afternoon|evening)|namaste|namaskar|हॅलो|हेलो|नमस्कार|नमस्ते|हाय|ಹಲೋ|ನಮಸ್ಕಾರ)(?:\s+(?:saathi|sathi|saadi|sadi|साथी|ಸಾಥಿ))?[\s!.,?।]*$/i;
@@ -320,6 +321,53 @@ function formatHelpReply(lang: SpokenLangCode): string {
   }
 }
 
+const BI_DAMAGE_CUES =
+  /(?:most|highest|zyada|jyada|jaast|sabse\s+zyada)\s+damag|damag\w*\s+(?:kaun|kiska|kisne|which|most)|(?:kaun|which)\b.*\bdamag/i;
+const BI_SLOWEST_CUES =
+  /(?:slowest|most\s+delay|delayed|late|top\s+risk|riskiest|sabse\s+slow|highest\s+pending)/i;
+const BI_RELIABLE_CUES =
+  /(?:most\s+reliable|best\s+(?:supplier|distributor)|trusted|fastest|sabse\s+acch)/i;
+const BI_SUMMARY_CUES =
+  /(?:recovery\s+rate|bi\s+insight|analytics|business\s+summary|leakage\s+breakdown|show\s+my\s+recovery)/i;
+const RELATIONSHIP_CUES = /\b(?:relationship|relation|rishta|trust|bharosa)\b|रिश्ता|भरोसा|संबंध/i;
+
+function formatRelationshipCue(
+  lang: SpokenLangCode,
+  health: RelationshipHealth,
+  isEnglishOnly: boolean
+): string {
+  if (isEnglishOnly) {
+    if (health === 'Strong') {
+      return 'Relationship is Strong — past dues settled smoothly.';
+    }
+    if (health === 'Needs Follow-up') {
+      return 'Needs gentle follow-up — send a polite WhatsApp reminder before it slips.';
+    }
+    return 'Relationship is steady — confirm politely before clearing the next bill.';
+  }
+  switch (lang) {
+    case 'mr-IN':
+      return health === 'Strong'
+        ? 'नाते मजबूत आहे — मागील हिशोब वेळेवर झाला आहे.'
+        : health === 'Needs Follow-up'
+          ? 'थोड्या आठवणीची गरज आहे — प्रेमाने WhatsApp रिमाइंडर पाठवा.'
+          : 'संबंध चांगले आहेत — पुढच्या बिलाआधी खात्री करा.';
+    case 'hi-IN':
+    case 'mwr-IN':
+      return health === 'Strong'
+        ? 'रिश्ता मजबूत है — पिछला हिसाब समय पर साफ हुआ है।'
+        : health === 'Needs Follow-up'
+          ? 'प्यार से एक WhatsApp रिमाइंडर भेज दें ताकि हिसाब साफ रहे।'
+          : 'रिश्ता अच्छा है — अगले बिल से पहले एक बार याद दिला दें।';
+    default:
+      return health === 'Strong'
+        ? 'Rishta strong hai — pichla hisab time pe clear hua hai.'
+        : health === 'Needs Follow-up'
+          ? 'Pyaar se ek WhatsApp reminder bhej dein — thoda follow-up zaroori hai.'
+          : 'Rishta accha hai — next bill se pehle ek baar confirm kar lein.';
+  }
+}
+
 export function answerShopQuestion(
   rawText: string,
   snapshot: ShopMemorySnapshot,
@@ -401,6 +449,89 @@ export function answerShopQuestion(
     };
   }
 
+  const bi = computeShopBiSummary(
+    snapshot.suppliers,
+    snapshot.pendingCommitments,
+    snapshot.settledCommitments
+  );
+
+  if (BI_DAMAGE_CUES.test(questionClause)) {
+    const top = bi.mostDamagesSupplier;
+    const englishReply = top
+      ? `${top.supplierName} has the most damage claims (${top.damageCount}, ${formatINR(
+          top.damageAmount
+        )}). ${top.healthReason}.`
+      : 'No damage claims recorded yet.';
+    return {
+      headline: top
+        ? `Most Damages: ${top.supplierName} (${formatINR(top.damageAmount)})`
+        : 'Most Damages: None yet',
+      spokenText: englishReply,
+      spokenFallback: englishReply,
+      answerLang,
+      hasFollowUpPromise,
+      matchedSupplierName: top?.supplierName,
+    };
+  }
+
+  if (BI_SLOWEST_CUES.test(questionClause)) {
+    const slow = bi.slowestSupplier ?? bi.topRiskSupplier;
+    const englishReply = slow
+      ? `${slow.supplierName} is your slowest pending account — ${formatINR(
+          slow.pendingAmount
+        )} open for ${slow.oldestPendingDays} days. ${slow.healthReason}.`
+      : 'All supplier accounts are clear right now.';
+    return {
+      headline: slow
+        ? `Slowest / Top Risk: ${slow.supplierName} (${slow.oldestPendingDays}d)`
+        : 'Slowest Supplier: None',
+      spokenText: englishReply,
+      spokenFallback: englishReply,
+      answerLang,
+      hasFollowUpPromise,
+      matchedSupplierName: slow?.supplierName,
+    };
+  }
+
+  if (BI_RELIABLE_CUES.test(questionClause)) {
+    const rel = bi.mostReliableSupplier;
+    const englishReply = rel
+      ? `${rel.supplierName} is your most reliable partner — ${rel.settledCount} settled (${formatINR(
+          rel.recoveredAmount
+        )} recovered), relationship is ${rel.health}.`
+      : 'No settled supplier history yet.';
+    return {
+      headline: rel
+        ? `Most Reliable: ${rel.supplierName} (${rel.health})`
+        : 'Most Reliable: No history yet',
+      spokenText: englishReply,
+      spokenFallback: englishReply,
+      answerLang,
+      hasFollowUpPromise,
+      matchedSupplierName: rel?.supplierName,
+    };
+  }
+
+  if (BI_SUMMARY_CUES.test(questionClause)) {
+    const riskPart = bi.topRiskSupplier
+      ? `Top pending is ${bi.topRiskSupplier.supplierName} (${formatINR(
+          bi.topRiskSupplier.pendingAmount
+        )}).`
+      : 'No pending risk right now.';
+    const englishReply = `Recovery rate is ${bi.recoveryRatePct}% (${formatINR(
+      bi.totalRecovered
+    )} recovered vs ${formatINR(bi.totalPending)} pending). Top leakage is ${
+      bi.leakage.topCategoryLabel
+    }. ${riskPart}`;
+    return {
+      headline: `Recovery Rate: ${bi.recoveryRatePct}% · Top Leakage: ${bi.leakage.topCategoryLabel}`,
+      spokenText: englishReply,
+      spokenFallback: englishReply,
+      answerLang,
+      hasFollowUpPromise,
+    };
+  }
+
   const matchedSupplier = resolvedSuppliers[0];
 
   if (matchedSupplier) {
@@ -416,16 +547,22 @@ export function answerShopQuestion(
     );
     const pendingSum = supplierPending.reduce((s, c) => s + (c.amountPromised ?? 0), 0);
     const recoveredSum = supplierSettled.reduce((s, c) => s + (c.amountRecovered ?? 0), 0);
+    const supplierBi = bi.supplierStats.find(
+      (s) => s.supplierName.toLowerCase() === matchedSupplier.name.toLowerCase()
+    );
+    const health = supplierBi?.health ?? 'Watch';
+    const relCueEn = formatRelationshipCue(answerLang, health, true);
+    const relCueLocal = formatRelationshipCue(answerLang, health, isEnglishOnly);
 
     if (supplierPending.length === 0) {
-      const englishReply = `${matchedSupplier.name} has zero pending balance. ${formatINR(
+      const englishReply = `${matchedSupplier.name} has zero pending balance (${formatINR(
         recoveredSum
-      )} recovered so far.`;
+      )} recovered). ${relCueEn}`;
       return {
-        headline: `${matchedSupplier.name}: ₹0 pending`,
+        headline: `${matchedSupplier.name}: ₹0 pending · ${health}`,
         spokenText: isEnglishOnly
           ? englishReply
-          : formatSupplierZeroReply(answerLang, matchedSupplier.name, recoveredSum),
+          : `${formatSupplierZeroReply(answerLang, matchedSupplier.name, recoveredSum)} ${relCueLocal}`,
         spokenFallback: englishReply,
         answerLang,
         hasFollowUpPromise,
@@ -441,25 +578,32 @@ export function answerShopQuestion(
     const unitNote = unitItems.join(', ');
     const summaryParts = [pendingSum > 0 ? formatINR(pendingSum) : '', unitNote].filter(Boolean);
     const summaryLabel = summaryParts.join(' + ');
-    const englishReply = `${matchedSupplier.name} has ${supplierPending.length} open ${
-      supplierPending.length === 1 ? 'promise' : 'promises'
-    }${summaryLabel ? ` (${summaryLabel})` : ''}. ${
-      first.productOrIssue
-    }, due ${first.expectedSettlement.toLowerCase()}.`;
+    const isRelOnly = RELATIONSHIP_CUES.test(questionClause);
+    const englishReply = isRelOnly
+      ? `Your relationship with ${matchedSupplier.name} is ${health}. ${
+          supplierBi?.healthReason ?? ''
+        } (${summaryLabel || `${supplierPending.length} open`} pending, ${formatINR(
+          recoveredSum
+        )} recovered).`
+      : `${matchedSupplier.name} has ${supplierPending.length} open ${
+          supplierPending.length === 1 ? 'promise' : 'promises'
+        }${summaryLabel ? ` (${summaryLabel})` : ''}. ${
+          first.productOrIssue
+        }, due ${first.expectedSettlement.toLowerCase()}. ${relCueEn}`;
     return {
       headline: `${matchedSupplier.name}: ${
         summaryLabel || `${supplierPending.length} open`
-      } pending`,
+      } pending · ${health}`,
       spokenText: isEnglishOnly
         ? englishReply
-        : formatSupplierPendingReply(
+        : `${formatSupplierPendingReply(
             answerLang,
             matchedSupplier.name,
             supplierPending.length,
             pendingSum,
             first,
             unitNote
-          ),
+          )} ${relCueLocal}`,
       spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,

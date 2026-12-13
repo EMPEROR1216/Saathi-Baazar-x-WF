@@ -316,11 +316,13 @@ export function App() {
               totalPendingAmount={totalPendingAmount}
               openCommitmentsCount={openCommitmentsCount}
               totalRecoveredAmount={totalRecoveredAmount}
+              suppliers={suppliers}
               pendingCommitments={pendingCommitments}
+              settledCommitments={settledCommitments}
               speechLang={currentLangMeta.speechCode}
               attachedPhoto={attachedPhoto}
               onAttachPhoto={handleSnapProofDirect}
-              onOpenVoice={(startMic) => openVoiceModal(Boolean(startMic), '')}
+              onOpenVoice={(startMic, presetQuery) => openVoiceModal(Boolean(startMic), presetQuery ?? '')}
               onSelectScenario={handleSelectScenarioDirect}
               onRemind={(c) => setWhatsappState({ commitments: [c], mode: 'reminder' })}
               onQuickSettle={handleQuickSettle}

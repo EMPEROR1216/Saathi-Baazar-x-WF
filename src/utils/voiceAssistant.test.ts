@@ -228,4 +228,22 @@ describe('voiceAssistant', () => {
     expect(hindiCompound?.headline).toContain('Balaji Distributors');
     expect(hindiCompound?.hasFollowUpPromise).toBe(true);
   });
+
+  it('answers Conversational BI queries and includes relationship health', () => {
+    const dmg = answerShopQuestion('Which distributor gives me the most damages?', snapshot, 'en-IN');
+    expect(dmg?.headline).toContain('Sharma Distributor');
+
+    const slow = answerShopQuestion('Who is my slowest supplier?', snapshot, 'en-IN');
+    expect(slow?.headline).toContain('Sharma Distributor');
+
+    const rel = answerShopQuestion('Who is my most reliable supplier?', snapshot, 'en-IN');
+    expect(rel?.headline).toContain('Balaji Distributors');
+
+    const rate = answerShopQuestion('Show my recovery rate', snapshot, 'en-IN');
+    expect(rate?.headline).toContain('45%');
+
+    const bond = answerShopQuestion('How is my relationship with Sharma?', snapshot, 'en-IN');
+    expect(bond?.headline).toContain('Sharma Distributor');
+    expect(bond?.spokenText.toLowerCase()).toContain('relationship');
+  });
 });

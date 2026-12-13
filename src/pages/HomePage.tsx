@@ -11,10 +11,11 @@ import {
 } from 'lucide-react';
 import { ChangeEvent, useRef, useState } from 'react';
 import { BeforeYouPayCard } from '../components/BeforeYouPayCard';
+import { BiInsightsCard } from '../components/BiInsightsCard';
 import { DEMO_SCENARIOS } from '../data/demoData';
 import { SpeechLang } from '../hooks/useSpeechRecognition';
 import { TranslationStrings } from '../i18n/translations';
-import { Commitment, CommitmentType, NavTab } from '../types';
+import { Commitment, CommitmentType, NavTab, Supplier } from '../types';
 import { formatINR } from '../utils/format';
 import { compressPhotoFile } from '../utils/image';
 
@@ -23,11 +24,13 @@ interface HomePageProps {
   totalPendingAmount: number;
   openCommitmentsCount: number;
   totalRecoveredAmount: number;
+  suppliers: Supplier[];
   pendingCommitments: Commitment[];
+  settledCommitments: Commitment[];
   speechLang: SpeechLang;
   attachedPhoto?: string;
   onAttachPhoto: (photoDataUrl?: string) => void;
-  onOpenVoice: (autoStartMic?: boolean) => void;
+  onOpenVoice: (autoStartMic?: boolean, presetQuery?: string) => void;
   onSelectScenario: (transcript: string) => void;
   onRemind: (commitment: Commitment) => void;
   onQuickSettle: (commitment: Commitment) => void;
@@ -49,7 +52,9 @@ export function HomePage({
   totalPendingAmount,
   openCommitmentsCount,
   totalRecoveredAmount,
+  suppliers,
   pendingCommitments,
+  settledCommitments,
   speechLang,
   attachedPhoto,
   onAttachPhoto,
@@ -244,6 +249,14 @@ export function HomePage({
         onSettleAll={onSettleAll}
         onPartialSettle={onPartialSettle}
         onRemind={onRemind}
+      />
+
+      {/* Conversational BI & Supplier Relationship Insights */}
+      <BiInsightsCard
+        suppliers={suppliers}
+        pendingCommitments={pendingCommitments}
+        settledCommitments={settledCommitments}
+        onAskBiQuery={(query) => onOpenVoice(false, query)}
       />
 
       {/* UntitledUI Card Header + Interactive Scenario Carousel */}
