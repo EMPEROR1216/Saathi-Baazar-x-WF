@@ -37,10 +37,10 @@ export function AnalyticsPage({
     <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-10 flex flex-col gap-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-left">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-paper-accent">
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-craft-terracotta">
             <BarChart3 className="h-3.5 w-3.5" /> Real-Time Counter BI
           </span>
-          <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-on-paper tracking-tight">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-on-paper tracking-tight">
             Analytics &amp; Supplier Relationships
           </h1>
           <p className="text-xs sm:text-sm text-on-paper-muted">
@@ -50,7 +50,7 @@ export function AnalyticsPage({
         <button
           type="button"
           onClick={() => onAskBiQuery('')}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-paper-accent text-on-paper-accent text-sm font-bold shadow-sm hover:opacity-90 transition-opacity self-start sm:self-auto"
+          className="ink-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-craft-terracotta border-2 border-on-paper text-white text-sm font-bold self-start sm:self-auto"
         >
           <Mic className="h-4 w-4" /> Ask BI by Voice
         </button>
@@ -66,7 +66,7 @@ export function AnalyticsPage({
       {/* Supplier Relationship Scorecard */}
       <section
         aria-label="Supplier relationship scorecard"
-        className="w-full rounded-2xl bg-paper-elevated border border-paper-border p-4 sm:p-5 flex flex-col gap-3 text-left"
+        className="w-full rounded-xl bg-paper-elevated border-2 border-on-paper ink-shadow-sm p-4 sm:p-5 flex flex-col gap-3 text-left"
       >
         <div className="flex items-center gap-2">
           <HeartHandshake className="h-4 w-4 text-paper-accent" />

@@ -196,55 +196,60 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-paper text-on-paper flex flex-col justify-between">
-      {/* Full-Width Apple-Minimalist Glass Header */}
-      <header className="sticky top-0 z-30 bg-paper/85 backdrop-blur-xl border-b border-paper-border">
-        <div className="w-full px-4 sm:px-8 lg:px-10 h-[72px] flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-3">
+      {/* Craft Counter Editorial Header */}
+      <header className="sticky top-0 z-30 bg-paper/95 backdrop-blur border-b-2 border-on-paper">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
           {/* Far-Left Brand */}
           <button
             type="button"
             onClick={() => setActiveTab('home')}
-            className="flex items-center gap-3 text-left shrink-0 justify-self-start group"
+            className="flex items-center gap-3 text-left shrink-0 group"
           >
             <img
               src="/icon-192.png"
               alt="Saathi Parchee"
-              className="w-10 h-10 rounded-xl object-cover transition-transform duration-200 group-hover:scale-105 shadow-sm border border-paper-border"
+              className="w-10 h-10 rounded-md object-cover border-2 border-on-paper ink-shadow-sm transition-transform duration-200 group-hover:scale-105"
             />
-            <span className="font-headline text-lg sm:text-xl font-bold text-on-paper tracking-tight">
-              {t.brandName}
-            </span>
+            <div>
+              <span className="font-serif text-xl font-bold text-on-paper tracking-tight block leading-none">
+                {t.brandName}
+              </span>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-on-paper-muted block mt-1">
+                Counter Memory
+              </span>
+            </div>
           </button>
 
-          {/* Centered Bolder Segmented Pill Navigation (Desktop) */}
+          {/* Center Mono-Uppercase Editorial Navigation (Desktop) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center justify-self-center gap-1 p-1.5 rounded-full bg-paper-elevated border border-paper-border shadow-sm"
+            className="hidden md:flex items-center gap-7"
           >
             <button
               type="button"
               onClick={() => setActiveTab('home')}
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all duration-200 active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
                 activeTab === 'home'
-                  ? 'bg-paper text-on-paper shadow-sm'
+                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
                   : 'text-on-paper-muted hover:text-on-paper'
               }`}
             >
-              <Home className="h-4 w-4" />
+              <Home className="h-3.5 w-3.5" />
               <span>{t.navHome}</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('pending')}
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all duration-200 active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
                 activeTab === 'pending'
-                  ? 'bg-paper text-on-paper shadow-sm'
+                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
                   : 'text-on-paper-muted hover:text-on-paper'
               }`}
             >
-              <ClipboardList className="h-4 w-4" />
+              <ClipboardList className="h-3.5 w-3.5" />
               <span>{t.navPending}</span>
               {openCommitmentsCount > 0 && (
-                <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-paper-accent text-on-paper-accent tabular-nums leading-none">
+                <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-sm bg-craft-terracotta text-white tabular-nums leading-none">
                   {openCommitmentsCount}
                 </span>
               )}
@@ -252,25 +257,25 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('suppliers')}
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all duration-200 active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
                 activeTab === 'suppliers'
-                  ? 'bg-paper text-on-paper shadow-sm'
+                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
                   : 'text-on-paper-muted hover:text-on-paper'
               }`}
             >
-              <Users className="h-4 w-4" />
+              <Users className="h-3.5 w-3.5" />
               <span>{t.navSuppliers}</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('analytics')}
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all duration-200 active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest font-semibold pb-1 transition-colors ${
                 activeTab === 'analytics'
-                  ? 'bg-paper text-on-paper shadow-sm'
+                  ? 'text-craft-terracotta border-b-2 border-craft-terracotta'
                   : 'text-on-paper-muted hover:text-on-paper'
               }`}
             >
-              <BarChart3 className="h-4 w-4" />
+              <BarChart3 className="h-3.5 w-3.5" />
               <span>Analytics</span>
             </button>
           </nav>

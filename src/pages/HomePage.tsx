@@ -158,83 +158,142 @@ export function HomePage({
         )}
       </section>
 
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 pt-6 sm:pt-8 pb-6 flex flex-col items-center text-center gap-5 sm:gap-6">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-9 pb-6 flex flex-col gap-7 text-left">
+        {/* Asymmetric Craft Editorial Hero (12-column grid) */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center animate-apple-enter">
+          {/* Left 7 Columns: Tilted Stamp + Two-Tone Fraunces Serif + Ink Buttons */}
+          <div className="lg:col-span-7 space-y-5">
+            <div className="inline-block -rotate-1 px-3 py-1 bg-craft-amber-soft border-2 border-on-paper ink-shadow-sm">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-craft-ink">
+                {t.eyebrow} · 11 Indian Languages
+              </span>
+            </div>
 
-      {/* Bold Minimalist Hero Stage */}
-      <div
-        className="flex flex-col items-center gap-2 max-w-2xl animate-apple-enter"
-        style={{ animationDelay: '20ms' }}
-      >
-        <span className="text-xs font-bold text-on-paper-muted uppercase tracking-[0.22em]">
-          {t.eyebrow}
-        </span>
-        <h1 className="font-headline text-3xl sm:text-[42px] sm:leading-[48px] font-extrabold tracking-tight text-on-paper text-balance">
-          {t.heroTitle}
-        </h1>
-        <p className="text-sm sm:text-base font-medium leading-[23px] text-on-paper-muted text-pretty max-w-lg">
-          {t.heroSubtitle}
-        </p>
-      </div>
+            <h1 className="font-serif font-bold text-4xl sm:text-[50px] sm:leading-[54px] tracking-tight text-balance">
+              <span className="text-craft-terracotta">
+                {t.heroTitle.split(' ').slice(0, 2).join(' ')}{' '}
+              </span>
+              <span className="text-craft-cobalt dark:text-sky-400 italic">
+                {t.heroTitle.split(' ').slice(2).join(' ') || ''}
+              </span>
+            </h1>
 
-      {/* Centered Circular Mic Focal Point + Bold Action Pills */}
-      <div
-        className="flex flex-col items-center gap-4 animate-apple-enter"
-        style={{ animationDelay: '80ms' }}
-      >
-        <button
-          type="button"
-          onClick={() => onOpenVoice(true)}
-          aria-label={t.heroTitle}
-          className="ink-ring w-24 h-24 rounded-full bg-on-paper text-paper flex items-center justify-center active:scale-95"
-        >
-          <Mic className="h-10 w-10 stroke-[2.2]" />
-        </button>
+            <p className="text-sm sm:text-base font-medium leading-relaxed text-on-paper-muted max-w-xl">
+              {t.heroSubtitle}
+            </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handlePhotoSelect}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="uui-pill inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full bg-paper-elevated text-on-paper border border-paper-border hover:border-on-paper text-sm font-bold"
-          >
-            <Camera className="h-[18px] w-[18px]" />
-            <span>{attachedPhoto ? t.photoReady : t.snapProof}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenVoice(false)}
-            className="uui-pill inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-paper-accent text-on-paper-accent hover:opacity-95 text-sm font-bold shadow-sm"
-          >
-            <Sparkles className="h-[18px] w-[18px]" />
-            <span>{t.newVoiceParchee}</span>
-          </button>
-
-          {attachedPhoto && (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-paper-elevated border border-paper-border">
-              <img
-                src={attachedPhoto}
-                alt="Attached proof"
-                className="h-6 w-6 rounded-full object-cover"
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoSelect}
+                className="hidden"
               />
+
               <button
                 type="button"
-                onClick={() => onAttachPhoto(undefined)}
-                className="text-xs font-bold text-on-paper-muted hover:text-on-paper"
+                onClick={() => onOpenVoice(true)}
+                aria-label={t.heroTitle}
+                className="ink-btn px-6 py-3.5 rounded-md bg-craft-terracotta border-2 border-on-paper text-white font-bold text-sm sm:text-base inline-flex items-center gap-3"
               >
-                Clear
+                <Mic className="h-5 w-5 stroke-[2.2]" />
+                <span>{t.heroTitle}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="ink-btn px-5 py-3.5 rounded-md bg-paper-elevated border-2 border-on-paper text-on-paper font-bold text-sm inline-flex items-center gap-2"
+              >
+                <Camera className="h-[18px] w-[18px]" />
+                <span>{attachedPhoto ? t.photoReady : t.snapProof}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenVoice(false)}
+                className="px-4 py-3 rounded-md bg-craft-amber-soft border-2 border-on-paper text-craft-ink font-mono text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity inline-flex items-center gap-1.5"
+              >
+                <Sparkles className="h-4 w-4 text-craft-terracotta" />
+                <span>{t.newVoiceParchee}</span>
+              </button>
+
+              {attachedPhoto && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-paper-elevated border-2 border-on-paper">
+                  <img
+                    src={attachedPhoto}
+                    alt="Attached proof"
+                    className="h-6 w-6 rounded-sm object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onAttachPhoto(undefined)}
+                    className="font-mono text-xs font-bold text-on-paper-muted hover:text-on-paper"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+
+          {/* Right 5 Columns: Tactile Counter Ledger Snapshot Card */}
+          <div className="lg:col-span-5">
+            <div className="rounded-xl bg-paper-elevated border-2 border-on-paper ink-shadow p-5 flex flex-col gap-4">
+              <div className="flex items-center justify-between border-b-2 border-paper-border pb-3">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-on-paper-muted">
+                  Today&apos;s Counter Ledger
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('analytics')}
+                  className="font-mono text-[11px] font-bold text-craft-terracotta hover:underline"
+                >
+                  Open BI →
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('pending')}
+                  className="p-3 rounded-lg bg-paper border border-paper-border text-left hover:border-on-paper transition-colors"
+                >
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-on-paper-muted block">
+                    {t.metricPending}
+                  </span>
+                  <span className="font-serif text-2xl font-bold text-craft-terracotta tabular-nums">
+                    {formatINR(totalPendingAmount)}
+                  </span>
+                </button>
+                <div className="p-3 rounded-lg bg-paper border border-paper-border text-left">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-on-paper-muted block">
+                    {t.metricRecovered}
+                  </span>
+                  <span className="font-serif text-2xl font-bold text-emerald-confirm tabular-nums">
+                    {formatINR(totalRecoveredAmount)}
+                  </span>
+                </div>
+              </div>
+
+              {topReminder && (
+                <button
+                  type="button"
+                  onClick={() => onRemind(topReminder)}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-craft-amber-soft border-2 border-on-paper text-craft-ink flex items-center justify-between gap-2 hover:opacity-95 transition-opacity"
+                >
+                  <span className="text-xs font-bold truncate">
+                    Next Due: {topReminder.supplierName} (
+                    {topReminder.amountPromised ? formatINR(topReminder.amountPromised) : t.dueLabel})
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
 
       {/* Before You Pay — Instant Counter Check */}
       <BeforeYouPayCard
