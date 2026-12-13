@@ -250,4 +250,15 @@ describe('parseTranscriptToDrafts', () => {
     expect(guDrafts[1].supplierName).toBe('Balaji Distributors');
     expect(guDrafts[1].amountPromised).toBe('900');
   });
+
+  it('splits Hindi voice transcripts joined by प्लस (plus) into 2 supplier drafts', () => {
+    const drafts = parseTranscriptToDrafts(
+      'रमेश डिस्ट्रीब्यूटर का माल आया था उसमें से तीन कॉटन डैमेज निकले हैं ओरियो के तो वह ₹400 नहीं नहीं ₹800 नेक्स्ट आर्डर में एडजस्ट करने वाले हैं प्लस सुरेश भाई का भी सामान आया था तो कर प्लेस की पैकेट मिसिंग है तो उन्होंने बोला है नेक्स्ट आर्डर में एडजस्ट कर देंगे',
+      DEMO_SUPPLIERS
+    );
+    expect(drafts).toHaveLength(2);
+    expect(drafts[0].supplierName).toBe('Sharma Distributor');
+    expect(drafts[0].amountPromised).toBe('800');
+    expect(drafts[1].supplierName).toBe('Balaji Distributors');
+  });
 });

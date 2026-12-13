@@ -183,6 +183,7 @@ function normalizeNumbers(text: string): string {
     .replace(/(?:ऐड|एक्स्ट्रा|जास्त)/g, 'extra')
     .replace(/ಉಚಿತ|ಫ್ರೀ/g, 'free')
     .replace(/ಕಡಿಮೆ/g, 'short')
+    .replace(/मिसिंग/g, 'missing')
     .replace(/(?:कॉटन|कार्टन|कॉर्टन)|ಕಾರ್ಟನ್|ಪೆಟ್ಟಿಗೆ/g, 'cartons')
     .replace(/(?:पॅकेट|पैकेट)/g, 'packets')
     .replace(/(?:पेटी|पेट्या)/g, 'peti')
@@ -590,7 +591,7 @@ function buildCommitmentSummary(
 
 function hasCommitmentSignal(clause: string): boolean {
   return (
-    /(?:₹|rs\.?|rupaye|rupees?|free|damaged?|kam|short|adjust|discount|credit|extra)/i.test(
+    /(?:₹|rs\.?|rupaye|rupees?|free|damaged?|kam|short|missing|adjust|discount|credit|extra)/i.test(
       clause
     ) || new RegExp(`\\d+\\s+(?:${UNIT_PATTERN})`, 'i').test(clause)
   );
@@ -599,7 +600,7 @@ function hasCommitmentSignal(clause: string): boolean {
 function splitClauses(normalizedText: string, suppliers: Supplier[]): string[] {
   const roughParts = normalizedText
     .split(
-      /\s*(?:\r?\n+|\baur\b|\band\b|\baani\b|आणि|और|ಮತ್ತು|மற்றும்|మరియు|અને|এবং|ഒപ്പം|ଏବଂ|;)\s*/i
+      /\s*(?:\r?\n+|\baur\b|\band\b|\baani\b|\bplus\b|\balso\b|आणि|और|प्लस|अलावा|आलावा|ಮತ್ತು|மற்றும்|మరియు|અને|এবং|ഒപ്പം|ଏବଂ|;)\s*/i
     )
     .map((p) => p.trim())
     .filter(Boolean);
