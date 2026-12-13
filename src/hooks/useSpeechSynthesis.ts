@@ -107,8 +107,14 @@ export function useSpeechSynthesis() {
       stopSpeaking();
 
       const currentPlayId = ++playIdRef.current;
-      const speechCode = getSpokenLanguageMeta(langCode).speechCode;
-      const ttsText = text.replace(/₹\s*(\d[\d,]*)/g, '$1 rupees').trim();
+      const hasDevanagari = /[\u0900-\u097F]/.test(text);
+      const baseSpeechCode = getSpokenLanguageMeta(langCode).speechCode;
+      const speechCode = baseSpeechCode === 'en-IN' && hasDevanagari ? 'hi-IN' : baseSpeechCode;
+      const ttsText = text
+        .replace(/₹\s*(\d[\d,]*)/g, '$1 rupees')
+        .replace(/[—–]+/g, ', ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
       const online = typeof navigator === 'undefined' || navigator.onLine !== false;
       if (online && typeof Audio !== 'undefined') {
@@ -116,6 +122,7 @@ export function useSpeechSynthesis() {
           ttsText
         )}`;
         const audio = new Audio(audioUrl);
+        audio.playbackRate = 1.04;
         audioRef.current = audio;
         setIsSpeaking(true);
 

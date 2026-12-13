@@ -245,5 +245,13 @@ describe('voiceAssistant', () => {
     const bond = answerShopQuestion('How is my relationship with Sharma?', snapshot, 'en-IN');
     expect(bond?.headline).toContain('Sharma Distributor');
     expect(bond?.spokenText.toLowerCase()).toContain('relationship');
+
+    const hinglishBond = answerShopQuestion(
+      'mera Ramesh bhai ke saath kaisa rishta hai',
+      snapshot,
+      'en-IN'
+    );
+    expect(hinglishBond?.headline).toContain('Sharma Distributor');
+    expect(hinglishBond?.spokenText).toContain('रिश्ता');
   });
 });

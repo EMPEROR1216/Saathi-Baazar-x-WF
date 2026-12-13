@@ -7,7 +7,7 @@ export type CommitmentType =
 
 export type CommitmentStatus = 'pending' | 'settled';
 
-export type NavTab = 'home' | 'pending' | 'suppliers';
+export type NavTab = 'home' | 'pending' | 'suppliers' | 'analytics';
 
 export interface Supplier {
   id: string;

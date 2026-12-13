@@ -1,10 +1,11 @@
-import { ClipboardList, Globe, Home, Moon, Sun, Users } from 'lucide-react';
+import { BarChart3, ClipboardList, Globe, Home, Moon, Sun, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ConfirmationModal } from './components/ConfirmationModal';
 import { SettlementModal } from './components/SettlementModal';
 import { VoiceCaptureModal } from './components/VoiceCaptureModal';
 import { WhatsAppShareModal } from './components/WhatsAppShareModal';
 import { AppLanguage, LANGUAGES, TRANSLATIONS } from './i18n/translations';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 import { HomePage } from './pages/HomePage';
 import { PendingPage } from './pages/PendingPage';
 import { SuppliersPage } from './pages/SuppliersPage';
@@ -260,6 +261,18 @@ export function App() {
               <Users className="h-4 w-4" />
               <span>{t.navSuppliers}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('analytics')}
+              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all duration-200 active:scale-95 ${
+                activeTab === 'analytics'
+                  ? 'bg-paper text-on-paper shadow-sm'
+                  : 'text-on-paper-muted hover:text-on-paper'
+              }`}
+            >
+              <BarChart3 className="h-4 w-4" />
+              <span>Analytics</span>
+            </button>
           </nav>
 
           {/* Far-Right Controls: 5-Language Switcher + Dark/Light Toggle */}
@@ -316,13 +329,11 @@ export function App() {
               totalPendingAmount={totalPendingAmount}
               openCommitmentsCount={openCommitmentsCount}
               totalRecoveredAmount={totalRecoveredAmount}
-              suppliers={suppliers}
               pendingCommitments={pendingCommitments}
-              settledCommitments={settledCommitments}
               speechLang={currentLangMeta.speechCode}
               attachedPhoto={attachedPhoto}
               onAttachPhoto={handleSnapProofDirect}
-              onOpenVoice={(startMic, presetQuery) => openVoiceModal(Boolean(startMic), presetQuery ?? '')}
+              onOpenVoice={(startMic) => openVoiceModal(Boolean(startMic), '')}
               onSelectScenario={handleSelectScenarioDirect}
               onRemind={(c) => setWhatsappState({ commitments: [c], mode: 'reminder' })}
               onQuickSettle={handleQuickSettle}
@@ -355,6 +366,15 @@ export function App() {
               onResetDemo={resetDemoData}
             />
           )}
+
+          {activeTab === 'analytics' && (
+            <AnalyticsPage
+              suppliers={suppliers}
+              pendingCommitments={pendingCommitments}
+              settledCommitments={settledCommitments}
+              onAskBiQuery={(query) => openVoiceModal(false, query)}
+            />
+          )}
         </div>
       </main>
 
@@ -363,12 +383,13 @@ export function App() {
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-paper/85 backdrop-blur-xl border-t border-paper-border px-4 py-2"
         aria-label="Mobile navigation"
       >
-        <div className="max-w-md mx-auto grid grid-cols-3 gap-2">
+        <div className="max-w-md mx-auto grid grid-cols-4 gap-1.5">
           {(
             [
               { id: 'home', label: t.navHome, icon: Home },
               { id: 'pending', label: t.navPending, badge: openCommitmentsCount, icon: ClipboardList },
               { id: 'suppliers', label: t.navSuppliers, icon: Users },
+              { id: 'analytics', label: 'Analytics', icon: BarChart3 },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;

@@ -21,7 +21,7 @@ export interface VoiceAnswer {
 }
 
 const QUESTION_CUES =
-  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|what\s+is|what\s+can\s+you|who\s+owes|which\s+(?:distributor|supplier)|who\s+is\s+(?:my|the)|slowest|delayed|reliable|top\s+risk|most\s+damag|recovery\s+rate|leakage|analytics|bi\s+insight|relationship|rishta|bharosa|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|remaining|left|owe|owes|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|रिश्ता|भरोसा|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
+  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|how\s+good|kaisa\s+(?:hai|rishta)|kaisi\s+hai|what\s+is|what\s+can\s+you|who\s+owes|which\s+(?:distributor|supplier)|who\s+is\s+(?:my|the)|slowest|delayed|reliable|trustworthy|top\s+risk|most\s+damag|recovery\s+rate|leakage|analytics|bi\s+insight|relationship|rishta|bharosa|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|remaining|left|owe|owes|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|रिश्ता|भरोसा|कैसा\s+है|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
 
 const GREETING_CUES =
   /^(?:hello|hi|hey|good\s+(?:morning|afternoon|evening)|namaste|namaskar|हॅलो|हेलो|नमस्कार|नमस्ते|हाय|ಹಲೋ|ನಮಸ್ಕಾರ)(?:\s+(?:saathi|sathi|saadi|sadi|साथी|ಸಾಥಿ))?[\s!.,?।]*$/i;
@@ -329,7 +329,32 @@ const BI_RELIABLE_CUES =
   /(?:most\s+reliable|best\s+(?:supplier|distributor)|trusted|fastest|sabse\s+acch)/i;
 const BI_SUMMARY_CUES =
   /(?:recovery\s+rate|bi\s+insight|analytics|business\s+summary|leakage\s+breakdown|show\s+my\s+recovery)/i;
-const RELATIONSHIP_CUES = /\b(?:relationship|relation|rishta|trust|bharosa)\b|रिश्ता|भरोसा|संबंध/i;
+const RELATIONSHIP_CUES =
+  /\b(?:relationship|relation|rishta|trust|trustworthy|bharosa|bharosemand|how\s+good|kaisa\s+hai|kaisi\s+hai|accha\s+hai)\b|रिश्ता|भरोसा|संबंध|कैसा\s+है/i;
+
+function formatSupplierRelationshipReply(
+  lang: SpokenLangCode,
+  supplierName: string,
+  health: RelationshipHealth,
+  pendingSum: number,
+  recoveredSum: number,
+  unitNote = ''
+): string {
+  const pendingTxt = [pendingSum > 0 ? formatINR(pendingSum) : '', unitNote].filter(Boolean).join(' + ');
+  const recTxt = formatINR(recoveredSum);
+  if (lang === 'mr-IN') {
+    return health === 'Strong'
+      ? `${supplierName} सोबत तुमचे नाते मजबूत आहे. आतापर्यंत ${recTxt} वसुली वेळेवर झाली आहे${pendingTxt ? ` आणि फक्त ${pendingTxt} बाकी आहे.` : '.'}`
+      : health === 'Needs Follow-up'
+        ? `${supplierName} सोबत थोड्या फॉलो-अपची गरज आहे — ${pendingTxt || 'हिशोब'} बाकी आहे. प्रेमाने WhatsApp रिमाइंडर पाठवा.`
+        : `${supplierName} सोबत संबंध चांगले आहेत. ${pendingTxt || 'सक्रिय नोंद'} बाकी आहे, पुढच्या बिलाआधी खात्री करा.`;
+  }
+  return health === 'Strong'
+    ? `${supplierName} के साथ आपका रिश्ता मजबूत है। अब तक ${recTxt} समय पर वसूली हो चुकी है${pendingTxt ? `, और अभी ${pendingTxt} बाकी है।` : '।'}`
+    : health === 'Needs Follow-up'
+      ? `${supplierName} के साथ प्यार से फॉलो-अप की ज़रूरत है — अभी ${pendingTxt || 'हिसाब'} बाकी है। एक WhatsApp रिमाइंडर भेज दें।`
+      : `${supplierName} के साथ आपका रिश्ता ठीक है। अभी ${pendingTxt || 'एक वादा'} बाकी है, अगले बिल से पहले एक बार याद दिला दें।`;
+}
 
 function formatRelationshipCue(
   lang: SpokenLangCode,
@@ -596,14 +621,23 @@ export function answerShopQuestion(
       } pending · ${health}`,
       spokenText: isEnglishOnly
         ? englishReply
-        : `${formatSupplierPendingReply(
-            answerLang,
-            matchedSupplier.name,
-            supplierPending.length,
-            pendingSum,
-            first,
-            unitNote
-          )} ${relCueLocal}`,
+        : isRelOnly
+          ? formatSupplierRelationshipReply(
+              answerLang,
+              matchedSupplier.name,
+              health,
+              pendingSum,
+              recoveredSum,
+              unitNote
+            )
+          : `${formatSupplierPendingReply(
+              answerLang,
+              matchedSupplier.name,
+              supplierPending.length,
+              pendingSum,
+              first,
+              unitNote
+            )} ${relCueLocal}`,
       spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,
@@ -669,7 +703,7 @@ export function answerShopQuestion(
 }
 
 export type VoiceActionCommand =
-  | { type: 'navigate'; tab: 'home' | 'pending' | 'suppliers'; spokenReply: string }
+  | { type: 'navigate'; tab: 'home' | 'pending' | 'suppliers' | 'analytics'; spokenReply: string }
   | { type: 'remind_supplier'; supplierName: string; spokenReply: string }
   | { type: 'settle_supplier'; supplierName: string; spokenReply: string }
   | { type: 'before_you_pay'; supplierName?: string; spokenReply: string };
@@ -732,6 +766,14 @@ export function parseVoiceCommand(
       type: 'navigate',
       tab: 'suppliers',
       spokenReply: 'Opening Suppliers list.',
+    };
+  }
+
+  if (/\b(?:open|show|go\s+to|dikhao)\s+(?:analytics|bi|insights?|relationships?)\b/i.test(lower)) {
+    return {
+      type: 'navigate',
+      tab: 'analytics',
+      spokenReply: 'Opening Analytics and Supplier Relationships.',
     };
   }
 
