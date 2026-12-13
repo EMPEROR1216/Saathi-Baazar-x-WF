@@ -228,4 +228,26 @@ describe('parseTranscriptToDrafts', () => {
     expect(drafts[1].supplierName).toBe('Balaji Distributors');
     expect(drafts[1].amountPromised).toBe('600');
   });
+
+  it('splits multi-supplier clauses across Kannada and Gujarati transcripts', () => {
+    const knDrafts = parseTranscriptToDrafts(
+      'ರಮೇಶ್ ₹500 ಅಡ್ಜಸ್ಟ್ ಮತ್ತು ಸುರೇಶ್ ₹700 ಅಡ್ಜಸ್ಟ್',
+      DEMO_SUPPLIERS
+    );
+    expect(knDrafts).toHaveLength(2);
+    expect(knDrafts[0].supplierName).toBe('Sharma Distributor');
+    expect(knDrafts[0].amountPromised).toBe('500');
+    expect(knDrafts[1].supplierName).toBe('Balaji Distributors');
+    expect(knDrafts[1].amountPromised).toBe('700');
+
+    const guDrafts = parseTranscriptToDrafts(
+      'રમેશ ₹400 એડજસ્ટ, સુરેશ ₹900 એડજસ્ટ',
+      DEMO_SUPPLIERS
+    );
+    expect(guDrafts).toHaveLength(2);
+    expect(guDrafts[0].supplierName).toBe('Sharma Distributor');
+    expect(guDrafts[0].amountPromised).toBe('400');
+    expect(guDrafts[1].supplierName).toBe('Balaji Distributors');
+    expect(guDrafts[1].amountPromised).toBe('900');
+  });
 });

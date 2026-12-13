@@ -132,9 +132,49 @@ function normalizeNumbers(text: string): string {
     .replace(/(?:पाटील)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Patil')
     .replace(/(?:रमेश)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Ramesh')
     .replace(/(?:सुरेश)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Suresh')
-    .replace(/डिस्ट्रीब्यूटर|डिस्टीब्यूटर|ಡಿಸ್ಟ್ರಿಬ್ಯೂಟರ್/g, 'Distributor')
-    .replace(/होलसेल/g, 'Wholesale')
-    .replace(/ट्रेडर्स/g, 'Traders')
+    .replace(/ಶರ್ಮಾ(?:ಜಿ|ದು|ರವರ)?/g, 'Sharma')
+    .replace(/(?:ಗುಪ್ತಾ|ಕುಪ್ತ)(?:ಜಿ|ದು|ರವರ)?/g, 'Gupta')
+    .replace(/ಬಾಲಾಜಿ(?:ದು|ರವರ)?/g, 'Balaji')
+    .replace(/ಪಟೇಲ್(?:ದು|ರವರ)?/g, 'Patel')
+    .replace(/ರಮೇಶ್(?:ಜಿ|ದು|ರವರ)?/g, 'Ramesh')
+    .replace(/ಸುರೇಶ್(?:ಜಿ|ದು|ರವರ)?/g, 'Suresh')
+    .replace(/શર્મા(?:જી|ના|ની|નું)?/g, 'Sharma')
+    .replace(/ગુપ્તા(?:જી|ના|ની|નું)?/g, 'Gupta')
+    .replace(/બાલાજી(?:ના|ની|નું)?/g, 'Balaji')
+    .replace(/પટેલ(?:ના|ની|નું)?/g, 'Patel')
+    .replace(/રમેશ(?:ભાઈ|જી|ના)?/g, 'Ramesh')
+    .replace(/સુરેશ(?:ભાઈ|જી|ના)?/g, 'Suresh')
+    .replace(/சர்மா/g, 'Sharma')
+    .replace(/குப்தா/g, 'Gupta')
+    .replace(/பாலாஜி/g, 'Balaji')
+    .replace(/ரமேஷ்/g, 'Ramesh')
+    .replace(/சுரேஷ்/g, 'Suresh')
+    .replace(/శర్మ/g, 'Sharma')
+    .replace(/గుప్తా/g, 'Gupta')
+    .replace(/బాలాజీ/g, 'Balaji')
+    .replace(/రమేష్/g, 'Ramesh')
+    .replace(/సురేష్/g, 'Suresh')
+    .replace(/ശർമ്മ/g, 'Sharma')
+    .replace(/ഗുപ്ത/g, 'Gupta')
+    .replace(/ബാലാജി/g, 'Balaji')
+    .replace(/രമേഷ്/g, 'Ramesh')
+    .replace(/സുരേഷ്/g, 'Suresh')
+    .replace(/শর্মা/g, 'Sharma')
+    .replace(/গুপ্তা/g, 'Gupta')
+    .replace(/বালাজি/g, 'Balaji')
+    .replace(/রমেশ/g, 'Ramesh')
+    .replace(/সুরেশ/g, 'Suresh')
+    .replace(/ଶର୍ମା/g, 'Sharma')
+    .replace(/ଗୁପ୍ତା/g, 'Gupta')
+    .replace(/ବାଲାଜୀ/g, 'Balaji')
+    .replace(/ରମେଶ/g, 'Ramesh')
+    .replace(/ସୁରେଶ/g, 'Suresh')
+    .replace(
+      /डिस्ट्रीब्यूटर|डिस्टीब्यूटर|ಡಿಸ್ಟ್ರಿಬ್ಯೂಟರ್|ડિસ્ટ્રિબ્યુટર|டிஸ்ட்ரிபியூட்டர்|డిస్ట్రిబ్యూటర్|ഡിസ്ട്രിബ്യൂട്ടർ|ডিস্ট্রিবিউটর/g,
+      'Distributor'
+    )
+    .replace(/होलसेल|ಹೋಲ್‌ಸೇಲ್|હોલસેલ/g, 'Wholesale')
+    .replace(/ट्रेडर्स|ಟ್ರೇಡರ್ಸ್|ટ્રેડર્સ/g, 'Traders')
     .replace(/नेक्स्ट\s*(?:ऑर्डर|आर्डर)/g, 'next order')
     .replace(/ಮುಂದಿನ\s*ಆರ್ಡರ್/g, 'next order')
     .replace(/नेक्स्ट\s*बिल/g, 'next bill')
@@ -150,7 +190,10 @@ function normalizeNumbers(text: string): string {
     .replace(/(?:बोरी|बोऱ्या)/g, 'bori')
     .replace(/टिन/g, 'tin')
     .replace(/(?:रुपये|रुपया)|ರೂಪಾಯಿ/g, 'rupees')
-    .replace(/देणार\s*आहे|देतील|करणार\s*आहे|कर\s*देंगे|दे\s*देंगे|एडजस्ट|एडजेस्ट|ಕೊಡುತ್ತೇನೆ|ಅಡ್ಜಸ್ಟ್/g, 'adjust')
+    .replace(
+      /देणार\s*आहे|देतील|करणार\s*आहे|कर\s*देंगे|दे\s*देंगे|एडजस्ट|एडजेस्ट|ಕೊಡುತ್ತೇನೆ|ಅಡ್ಜಸ್ಟ್|એડજસ્ટ|அட்ஜஸ்ட்|అడ్జస్ట్/g,
+      'adjust'
+    )
     .replace(/(?:दीड|डेढ़)\s*हजार/g, '1500')
     .replace(/(?:अडीच|ढाई)\s*हजार/g, '2500')
     .replace(/साडे\s*(तीन|चार|पाच|पाँच|सहा|सात|आठ|नऊ|दहा)\s*हजार/g, (_, w) => {
@@ -555,7 +598,9 @@ function hasCommitmentSignal(clause: string): boolean {
 
 function splitClauses(normalizedText: string, suppliers: Supplier[]): string[] {
   const roughParts = normalizedText
-    .split(/\s*(?:\r?\n+|\baur\b|\band\b|\baani\b|आणि|और|;)\s*/i)
+    .split(
+      /\s*(?:\r?\n+|\baur\b|\band\b|\baani\b|आणि|और|ಮತ್ತು|மற்றும்|మరియు|અને|এবং|ഒപ്പം|ଏବଂ|;)\s*/i
+    )
     .map((p) => p.trim())
     .filter(Boolean);
 
