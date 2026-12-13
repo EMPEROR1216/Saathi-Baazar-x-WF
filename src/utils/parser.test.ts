@@ -216,4 +216,16 @@ describe('parseTranscriptToDrafts', () => {
     expect(drafts[0].supplierName).toBe('Verma Distributors');
     expect(drafts[0].amountPromised).toBe('3000');
   });
+
+  it('splits comma-separated Devanagari Ramesh and Suresh clauses into 2 supplier drafts', () => {
+    const drafts = parseTranscriptToDrafts(
+      'रमेश भाई का आर्डर आया था ₹400 नहीं ₹600 नेक्स्ट आर्डर में जस्ट करने वाले हैं, सुरेश भाई का आर्डर आया था वह ₹600 एडजस्ट करने वाले हैं',
+      DEMO_SUPPLIERS
+    );
+    expect(drafts).toHaveLength(2);
+    expect(drafts[0].supplierName).toBe('Sharma Distributor');
+    expect(drafts[0].amountPromised).toBe('600');
+    expect(drafts[1].supplierName).toBe('Balaji Distributors');
+    expect(drafts[1].amountPromised).toBe('600');
+  });
 });
