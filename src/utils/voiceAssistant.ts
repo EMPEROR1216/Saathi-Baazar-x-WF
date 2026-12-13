@@ -82,6 +82,9 @@ export function stripQuestionClauses(rawText: string): string {
 function findSuppliersInQuery(text: string, suppliers: Supplier[]): Supplier[] {
   const normalized = text
     .replace(/(?:रमेश)\s*(?:डिस्ट्रीब्यूटर|डिस्टीब्यूटर)/g, 'Ramesh Distributor')
+    .replace(/(?:रमेश)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Ramesh')
+    .replace(/(?:सुरेश|सूरज)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Suresh')
+    .replace(/\bsuraj\b/gi, 'Suresh')
     .replace(/(?:शर्मा|शर्माजी)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Sharma')
     .replace(/(?:गुप्ता|गुप्ताजी)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Gupta')
     .replace(/(?:बालाजी)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Balaji')

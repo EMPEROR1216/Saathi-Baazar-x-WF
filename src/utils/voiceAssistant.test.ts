@@ -218,5 +218,14 @@ describe('voiceAssistant', () => {
     expect(sureshFree).not.toBeNull();
     expect(sureshFree?.headline).toContain('Balaji Distributors');
     expect(sureshFree?.spokenText).toContain('2 free cartons');
+
+    const hindiCompound = answerShopQuestion(
+      'सूरज भाई का कितना वसूल पैसा बाकी है और रमेश भाई का ₹600 ऐड करो कॉटन डैमेज आया है',
+      freeSnapshot,
+      'hi-IN'
+    );
+    expect(hindiCompound).not.toBeNull();
+    expect(hindiCompound?.headline).toContain('Balaji Distributors');
+    expect(hindiCompound?.hasFollowUpPromise).toBe(true);
   });
 });
