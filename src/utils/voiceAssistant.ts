@@ -21,13 +21,13 @@ export interface VoiceAnswer {
 }
 
 const QUESTION_CUES =
-  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|how\s+good|kaisa\s+(?:hai|rishta)|kaisi\s+hai|what\s+is|what\s+can\s+you|who\s+owes|which\s+(?:distributor|supplier)|who\s+is\s+(?:my|the)|slowest|delayed|reliable|trustworthy|top\s+risk|most\s+damag|recovery\s+rate|leakage|analytics|bi\s+insight|relationship|rishta|bharosa|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|remaining|left|owe|owes|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|रिश्ता|भरोसा|कैसा\s+है|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
+  /\?|kitna|kitne|kitni|kiska|kiski|kaun|kaunsa|kaunse|kisse|kisne|batao|batayein|how\s+much|how\s+many|how\s+good|how\s+is|kaisa\s+(?:hai|rishta)|kaisi\s+hai|what\s+is|what\s+can\s+you|who\s+owes|who\s+gave|who\s+paid|which\s+(?:distributor|supplier)|who\s+is\s+(?:my|the)|slowest|delayed|reliable|trustworthy|top\s+risk|highest|most\s+(?:damag|money|pending|recovered)|acch[ae]\b|achh[ae]\b|recovery\s+rate|leakage|analytics|bi\s+insight|relationship|rishta|bharosa|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|remaining|left|owe|owes|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|कौनसा|कौनसे|किससे|किसने|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|रिश्ता|भरोसा|अच्छे|अच्छा|कैसा\s+है|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
 
 const GREETING_CUES =
   /^(?:hello|hi|hey|good\s+(?:morning|afternoon|evening)|namaste|namaskar|हॅलो|हेलो|नमस्कार|नमस्ते|हाय|ಹಲೋ|ನಮಸ್ಕಾರ)(?:\s+(?:saathi|sathi|saadi|sadi|साथी|ಸಾಥಿ))?[\s!.,?।]*$/i;
 
 const HINGLISH_QUERY_CUES =
-  /\b(kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|hisab|baaki|baki|vasooli|vasuli|hai|hain|hua|hui|abhi)\b/i;
+  /\b(kitna|kitne|kitni|kiska|kiski|kaun|kaunsa|kaunse|kisse|kisne|batao|batayein|hisab|baaki|baki|vasooli|vasuli|hai|hain|hua|hui|abhi|mera|mere|meri|rishta|kaisa|kaisi|accha|acche|achha|achhe|sabse|zyada)\b/i;
 
 const HELP_CUES =
   /\b(what\s+can\s+you\s+do|what\s+all\s+can\s+you|how\s+to\s+use|help\s+me|capabilities|kya\s+kar\s+sakt|kaise\s+use)\b|काय\s+करू\s+शकतो|कसे\s+वापरायचे/i;
@@ -126,13 +126,20 @@ function findSuppliersInQuery(text: string, suppliers: Supplier[]): Supplier[] {
   }
 
   // Also detect any explicitly named "<Name> Distributor/Traders/Wholesale" not yet in suppliers
+  const NON_SUPPLIER_STEMS = new Set([
+    'acche', 'accha', 'achhe', 'achha', 'good', 'best', 'bad', 'worst', 'slow', 'slowest',
+    'fast', 'fastest', 'reliable', 'trusted', 'trustworthy', 'top', 'kaun', 'kaunsa', 'kaunse',
+    'kaunsi', 'which', 'what', 'who', 'mera', 'mere', 'meri', 'hamara', 'our', 'your', 'any',
+    'all', 'sab', 'sabhi', 'sabse', 'kisi', 'the', 'this', 'that', 'these', 'those', 'woh', 'yeh',
+    'about', 'from', 'with', 'for', 'one', 'two',
+  ]);
   const explicitMatches = normalized.matchAll(
     /\b([a-z][a-z.'-]{2,})\s+(distributors?|wholesalers?|wholesale|traders?|agencies|agency)\b/gi
   );
   for (const m of explicitMatches) {
     const full = `${m[1]} ${m[2]}`;
     const stem = m[1].toLowerCase();
-    if (!found.some((s) => s.name.toLowerCase().includes(stem))) {
+    if (!NON_SUPPLIER_STEMS.has(stem) && !found.some((s) => s.name.toLowerCase().includes(stem))) {
       found.push({
         id: `query-${stem}`,
         name: full.replace(/\b\w/g, (c) => c.toUpperCase()),
@@ -322,13 +329,15 @@ function formatHelpReply(lang: SpokenLangCode): string {
 }
 
 const BI_DAMAGE_CUES =
-  /(?:most|highest|zyada|jyada|jaast|sabse\s+zyada)\s+damag|damag\w*\s+(?:kaun|kiska|kisne|which|most)|(?:kaun|which)\b.*\bdamag/i;
+  /(?:most|highest|zyada|jyada|jaast|sabse\s+zyada)\s+(?:damag|kharab|nuksan)|damag\w*\s+(?:kaun|kiska|kisne|which|most)|(?:kaun|which)\b.*\bdamag/i;
 const BI_SLOWEST_CUES =
-  /(?:slowest|most\s+delay|delayed|late|top\s+risk|riskiest|sabse\s+slow|highest\s+pending)/i;
+  /(?:slowest|most\s+delay|delayed|late|top\s+risk|riskiest|sabse\s+slow|highest\s+pending|who\s+owes\s+(?:me\s+)?the\s+most|sabse\s+zyada\s+(?:baaki|baki|pending|paisa\s+lena)|weakest\s+relationship|needs?\s+(?:a\s+)?reminder|worst\s+(?:supplier|distributor))/i;
 const BI_RELIABLE_CUES =
-  /(?:most\s+reliable|best\s+(?:supplier|distributor)|trusted|fastest|sabse\s+acch)/i;
+  /(?:most\s+reliable|most\s+trusted|best\s+(?:supplier|distributor)|fastest\s+(?:supplier|settling)|sabse\s+acch|kaun\s*s[ae]\s+(?:distributor|supplier)s?\s+acch|acch[ae]\s+(?:distributor|supplier)|bharosemand|who\s+pays\s+on\s+time)/i;
+const BI_HIGHEST_RECOVERED_CUES =
+  /(?:highest\s+(?:money|amount|recovered|recovery|payout)|most\s+money\s+(?:received|got|recovered)|who\s+(?:gave|paid)\s+(?:me\s+)?the\s+most|top\s+paying|sabse\s+zyada\s+(?:paisa|paise|vasooli|vasuli|mila|diya)|kisse\s+sabse\s+zyada\s+(?:mila|vasooli))/i;
 const BI_SUMMARY_CUES =
-  /(?:recovery\s+rate|bi\s+insight|analytics|business\s+summary|leakage\s+breakdown|show\s+my\s+recovery)/i;
+  /(?:recovery\s+rate|recovery\s+percent|bi\s+insight|analytics|business\s+summary|leakage\s+breakdown|show\s+my\s+recovery|how\s+is\s+my\s+business|dukaan\s+ka\s+hisab|sabhi\s+distributor|all\s+suppliers?\s+relationship)/i;
 const RELATIONSHIP_CUES =
   /\b(?:relationship|relation|rishta|trust|trustworthy|bharosa|bharosemand|how\s+good|kaisa\s+hai|kaisi\s+hai|accha\s+hai)\b|रिश्ता|भरोसा|संबंध|कैसा\s+है/i;
 
@@ -487,15 +496,46 @@ export function answerShopQuestion(
           top.damageAmount
         )}). ${top.healthReason}.`
       : 'No damage claims recorded yet.';
+    const hindiReply = top
+      ? `सबसे ज़्यादा डैमेज क्लेम ${top.supplierName} के हैं (${top.damageCount} मामले, ${formatINR(
+          top.damageAmount
+        )})। अगले बिल पर ध्यान रखें।`
+      : 'अभी तक कोई डैमेज क्लेम दर्ज नहीं है।';
     return {
       headline: top
         ? `Most Damages: ${top.supplierName} (${formatINR(top.damageAmount)})`
         : 'Most Damages: None yet',
-      spokenText: englishReply,
+      spokenText: isEnglishOnly ? englishReply : hindiReply,
       spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,
       matchedSupplierName: top?.supplierName,
+    };
+  }
+
+  if (BI_HIGHEST_RECOVERED_CUES.test(questionClause)) {
+    const topRec = bi.highestRecoveredSupplier;
+    const englishReply = topRec
+      ? `The highest money you have recovered is ${formatINR(topRec.recoveredAmount)} from ${
+          topRec.supplierName
+        } (${topRec.settledCount} settled). Relationship is ${topRec.health}.`
+      : 'No recovered payments recorded yet.';
+    const hindiReply = topRec
+      ? `सबसे ज़्यादा वसूली ${topRec.supplierName} से ${formatINR(
+          topRec.recoveredAmount
+        )} की हुई है (${topRec.settledCount} हिसाब पूरे)। इनके साथ आपका रिश्ता ${
+          topRec.health === 'Strong' ? 'मजबूत' : 'अच्छा'
+        } है।`
+      : 'अभी तक कोई वसूली दर्ज नहीं हुई है।';
+    return {
+      headline: topRec
+        ? `Highest Recovered: ${topRec.supplierName} (${formatINR(topRec.recoveredAmount)})`
+        : 'Highest Recovered: ₹0',
+      spokenText: isEnglishOnly ? englishReply : hindiReply,
+      spokenFallback: englishReply,
+      answerLang,
+      hasFollowUpPromise,
+      matchedSupplierName: topRec?.supplierName,
     };
   }
 
@@ -506,11 +546,16 @@ export function answerShopQuestion(
           slow.pendingAmount
         )} open for ${slow.oldestPendingDays} days. ${slow.healthReason}.`
       : 'All supplier accounts are clear right now.';
+    const hindiReply = slow
+      ? `सबसे ज़्यादा देर से बाकी ${slow.supplierName} का है — ${formatINR(
+          slow.pendingAmount
+        )} पिछले ${slow.oldestPendingDays} दिनों से बाकी है। प्यार से एक रिमाइंडर भेज दें।`
+      : 'अभी किसी भी सप्लायर का हिसाब अटका नहीं है।';
     return {
       headline: slow
-        ? `Slowest / Top Risk: ${slow.supplierName} (${slow.oldestPendingDays}d)`
+        ? `Slowest / Top Risk: ${slow.supplierName} (${formatINR(slow.pendingAmount)}, ${slow.oldestPendingDays}d)`
         : 'Slowest Supplier: None',
-      spokenText: englishReply,
+      spokenText: isEnglishOnly ? englishReply : hindiReply,
       spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,
@@ -521,15 +566,20 @@ export function answerShopQuestion(
   if (BI_RELIABLE_CUES.test(questionClause)) {
     const rel = bi.mostReliableSupplier;
     const englishReply = rel
-      ? `${rel.supplierName} is your most reliable partner — ${rel.settledCount} settled (${formatINR(
+      ? `${rel.supplierName} is your most reliable distributor — ${rel.settledCount} settled (${formatINR(
           rel.recoveredAmount
         )} recovered), relationship is ${rel.health}.`
       : 'No settled supplier history yet.';
+    const hindiReply = rel
+      ? `आपके सबसे अच्छे और भरोसेमंद डिस्ट्रीब्यूटर ${rel.supplierName} हैं — उन्होंने ${formatINR(
+          rel.recoveredAmount
+        )} के ${rel.settledCount} हिसाब समय पर पूरे किए हैं, रिश्ता मजबूत है।`
+      : 'अभी तक किसी डिस्ट्रीब्यूटर का पूरा हुआ हिसाब दर्ज नहीं है।';
     return {
       headline: rel
-        ? `Most Reliable: ${rel.supplierName} (${rel.health})`
+        ? `Best / Most Reliable: ${rel.supplierName} (${rel.health})`
         : 'Most Reliable: No history yet',
-      spokenText: englishReply,
+      spokenText: isEnglishOnly ? englishReply : hindiReply,
       spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,
@@ -548,9 +598,14 @@ export function answerShopQuestion(
     )} recovered vs ${formatINR(bi.totalPending)} pending). Top leakage is ${
       bi.leakage.topCategoryLabel
     }. ${riskPart}`;
+    const hindiReply = `आपका रिकवरी रेट ${bi.recoveryRatePct} प्रतिशत है — ${formatINR(
+      bi.totalRecovered
+    )} वसूल हुए और ${formatINR(bi.totalPending)} बाकी हैं। सबसे बड़ा नुकसान ${
+      bi.leakage.topCategoryLabel
+    } में है।`;
     return {
       headline: `Recovery Rate: ${bi.recoveryRatePct}% · Top Leakage: ${bi.leakage.topCategoryLabel}`,
-      spokenText: englishReply,
+      spokenText: isEnglishOnly ? englishReply : hindiReply,
       spokenFallback: englishReply,
       answerLang,
       hasFollowUpPromise,

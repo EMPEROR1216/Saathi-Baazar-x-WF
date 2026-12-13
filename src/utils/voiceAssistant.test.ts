@@ -253,5 +253,27 @@ describe('voiceAssistant', () => {
     );
     expect(hinglishBond?.headline).toContain('Sharma Distributor');
     expect(hinglishBond?.spokenText).toContain('रिश्ता');
+
+    const goodHinglish = answerShopQuestion(
+      'mere kaun se distributor acche hain',
+      snapshot,
+      'en-IN'
+    );
+    expect(goodHinglish?.headline).toContain('Balaji Distributors');
+    expect(goodHinglish?.headline).not.toContain('Acche Distributor');
+
+    const highestGot = answerShopQuestion(
+      'What is the highest money that I have got?',
+      snapshot,
+      'en-IN'
+    );
+    expect(highestGot?.headline).toContain('Balaji Distributors');
+    expect(highestGot?.headline).toContain('₹350');
+
+    const hindiHighest = answerShopQuestion('sabse zyada paisa kisne diya', snapshot, 'hi-IN');
+    expect(hindiHighest?.headline).toContain('Balaji Distributors');
+
+    const owesMost = answerShopQuestion('who owes me the most?', snapshot, 'en-IN');
+    expect(owesMost?.headline).toContain('Sharma Distributor');
   });
 });

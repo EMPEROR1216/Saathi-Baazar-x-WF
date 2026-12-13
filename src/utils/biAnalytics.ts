@@ -34,6 +34,7 @@ export interface ShopBiSummary {
   slowestSupplier: SupplierBiStat | null;
   topRiskSupplier: SupplierBiStat | null;
   mostReliableSupplier: SupplierBiStat | null;
+  highestRecoveredSupplier: SupplierBiStat | null;
 }
 
 function daysSince(isoDate: string, nowMs: number): number {
@@ -194,6 +195,11 @@ export function computeShopBiSummary(
           b.recoveredAmount - a.recoveredAmount
       )[0] ?? null;
 
+  const highestRecoveredSupplier =
+    [...supplierStats]
+      .filter((s) => s.recoveredAmount > 0)
+      .sort((a, b) => b.recoveredAmount - a.recoveredAmount)[0] ?? null;
+
   return {
     recoveryRatePct,
     totalPending,
@@ -210,5 +216,6 @@ export function computeShopBiSummary(
     slowestSupplier,
     topRiskSupplier,
     mostReliableSupplier,
+    highestRecoveredSupplier,
   };
 }
