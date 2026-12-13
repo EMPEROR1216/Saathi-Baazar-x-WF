@@ -206,4 +206,14 @@ describe('parseTranscriptToDrafts', () => {
     expect(drafts[0].amountPromised).toBe('850');
     expect(drafts[0].quantity).toBe('2 cartons');
   });
+
+  it('strips leading filler words before distributor names and handles Devanagari Distributor suffix', () => {
+    const drafts = parseTranscriptToDrafts(
+      'About Verma distributors they have to pay ₹3,000 next order',
+      DEMO_SUPPLIERS
+    );
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0].supplierName).toBe('Verma Distributors');
+    expect(drafts[0].amountPromised).toBe('3000');
+  });
 });

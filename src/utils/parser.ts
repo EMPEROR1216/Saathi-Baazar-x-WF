@@ -131,6 +131,9 @@ function normalizeNumbers(text: string): string {
     .replace(/(?:अग्रवाल)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Agrawal')
     .replace(/(?:पाटील)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Patil')
     .replace(/(?:रमेश)(?:चे|जी|ला|चा|ची|कडे|कडून|से|का|की|के)?/g, 'Ramesh')
+    .replace(/डिस्ट्रीब्यूटर|डिस्टीब्यूटर|ಡಿಸ್ಟ್ರಿಬ್ಯೂಟರ್/g, 'Distributor')
+    .replace(/होलसेल/g, 'Wholesale')
+    .replace(/ट्रेडर्स/g, 'Traders')
     .replace(/नेक्स्ट\s*(?:ऑर्डर|आर्डर)/g, 'next order')
     .replace(/ಮುಂದಿನ\s*ಆರ್ಡರ್/g, 'next order')
     .replace(/नेक्स्ट\s*बिल/g, 'next bill')
@@ -265,8 +268,12 @@ function extractSupplierName(text: string, matchedSupplier?: Supplier): string {
   for (const pattern of patterns) {
     const m = text.match(pattern);
     if (m) {
-      const candidate = m[2] ? `${m[1]} ${m[2]}` : m[1];
-      if (!/^(unhone|salesman|bhai|aaj|kal|maine|hamne|next|agle)$/i.test(m[1])) {
+      const cleanedName = m[1]
+        .replace(/^(?:about|for|from|to|the|my|of|regarding|example|like|and|aur|also|aani|ke|ka|ki|se|ne)\s+/i, '')
+        .trim();
+      if (!cleanedName) continue;
+      const candidate = m[2] ? `${cleanedName} ${m[2]}` : cleanedName;
+      if (!/^(unhone|salesman|bhai|aaj|kal|maine|hamne|next|agle|they|he|she)$/i.test(cleanedName)) {
         return titleCase(candidate);
       }
     }
