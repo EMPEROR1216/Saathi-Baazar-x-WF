@@ -20,7 +20,7 @@ export interface VoiceAnswer {
 }
 
 const QUESTION_CUES =
-  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|what\s+is|what\s+can\s+you|who\s+owes|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
+  /\?|kitna|kitne|kitni|kiska|kiski|kaun|batao|batayein|how\s+much|how\s+many|what\s+is|what\s+can\s+you|who\s+owes|give\s+me\s+details|details\s+of|tell\s+me|balance|summary|hisab|status|baaki|pending|remaining|left|owe|owes|money|amount|dues|recovered\s+hai|vasooli|kiti|jhali|zhali|zhala|aahe|aahet|katro|kitno|किती|कधी|कोणाचे|कोणाचा|बाकी|वसुली|झाली|झाले|सांगा|कितना|कितने|कितनी|किसका|किसकी|कौन|बताओ|बताइए|वसूली|कुल|हिसाब|कतरो|कितनो|किसको|हुई|काय करू|કહી|કેટલા|કેટલું|વસૂલી|કોનું|ಎಷ್ಟು|ಬಾಕಿ|ಒಟ್ಟು|ವಸೂಲಿ|ಯಾರು|எவ்வளவு|பாக்கி|மொத்தம்|வசூல்|யார்|ఎంత|బాకీ|మొత్తం|వసూలు|ఎవరు|എത്ര|ബാക്കി|ആകെ|কত|বাকি|মোট|আদায়|କେତେ|ବାକି|ମୋଟ/i;
 
 const GREETING_CUES =
   /^(?:hello|hi|hey|good\s+(?:morning|afternoon|evening)|namaste|namaskar|हॅलो|हेलो|नमस्कार|नमस्ते|हाय|ಹಲೋ|ನಮಸ್ಕಾರ)(?:\s+(?:saathi|sathi|saadi|sadi|साथी|ಸಾಥಿ))?[\s!.,?।]*$/i;
@@ -266,29 +266,31 @@ function formatSupplierPendingReply(
   supplierName: string,
   count: number,
   pendingSum: number,
-  first: Commitment
+  first: Commitment,
+  unitNote = ''
 ): string {
   const amt = pendingSum > 0 ? formatINR(pendingSum) : '';
+  const extra = [amt, unitNote].filter(Boolean).join(' + ');
   switch (lang) {
     case 'mr-IN':
       return `${supplierName} चे ${count} काम बाकी आहे${
-        amt ? `, एकूण ${amt}` : ''
+        extra ? `, एकूण ${extra}` : ''
       }. ${first.productOrIssue}.`;
     case 'hi-IN':
       return `${supplierName} के ${count} वादे बाकी हैं${
-        amt ? `, कुल ${amt}` : ''
+        extra ? `, कुल ${extra}` : ''
       }. ${first.productOrIssue}.`;
     case 'mwr-IN':
       return `${supplierName} रा ${count} हिसाब बाकी है${
-        amt ? `, कुल ${amt}` : ''
+        extra ? `, कुल ${extra}` : ''
       }. ${first.productOrIssue}.`;
     case 'kn-IN':
       return `${supplierName} ರವರ ${count} ಬಾಕಿ ಇದೆ${
-        amt ? `, ಒಟ್ಟು ${amt}` : ''
+        extra ? `, ಒಟ್ಟು ${extra}` : ''
       }. ${first.productOrIssue}.`;
     default:
       return `${supplierName} ke ${count} ${count === 1 ? 'promise' : 'promises'} pending hain${
-        amt ? `, total ${amt}` : ''
+        extra ? `, total ${extra}` : ''
       }. ${first.productOrIssue}, due ${first.expectedSettlement.toLowerCase()}.`;
   }
 }
@@ -429,14 +431,21 @@ export function answerShopQuestion(
     }
 
     const first = supplierPending[0];
+    const unitItems = supplierPending
+      .filter((c) => !(c.amountPromised && c.amountPromised > 0))
+      .map((c) => c.quantity || c.commitmentText)
+      .filter(Boolean);
+    const unitNote = unitItems.join(', ');
+    const summaryParts = [pendingSum > 0 ? formatINR(pendingSum) : '', unitNote].filter(Boolean);
+    const summaryLabel = summaryParts.join(' + ');
     const englishReply = `${matchedSupplier.name} has ${supplierPending.length} open ${
       supplierPending.length === 1 ? 'promise' : 'promises'
-    }${pendingSum > 0 ? ` totaling ${formatINR(pendingSum)}` : ''}. ${
+    }${summaryLabel ? ` (${summaryLabel})` : ''}. ${
       first.productOrIssue
     }, due ${first.expectedSettlement.toLowerCase()}.`;
     return {
       headline: `${matchedSupplier.name}: ${
-        pendingSum > 0 ? formatINR(pendingSum) : `${supplierPending.length} open`
+        summaryLabel || `${supplierPending.length} open`
       } pending`,
       spokenText: isEnglishOnly
         ? englishReply
@@ -445,7 +454,8 @@ export function answerShopQuestion(
             matchedSupplier.name,
             supplierPending.length,
             pendingSum,
-            first
+            first,
+            unitNote
           ),
       spokenFallback: englishReply,
       answerLang,

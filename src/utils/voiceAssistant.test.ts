@@ -196,5 +196,27 @@ describe('voiceAssistant', () => {
     expect(drafts[0].supplierName).toBe('Sharma Distributor');
     expect(drafts[0].salespersonName).toBe('Ramesh');
     expect(drafts[0].amountPromised).toBe('3000');
+
+    const freeSnapshot = {
+      ...snapshot,
+      pendingCommitments: [
+        ...snapshot.pendingCommitments,
+        {
+          ...snapshot.pendingCommitments[0],
+          id: 'com-balaji-free',
+          supplierId: 'sup-balaji',
+          supplierName: 'Balaji Distributors',
+          salespersonName: 'Suresh',
+          productOrIssue: 'Maggi cartons',
+          quantity: '2 free cartons',
+          amountPromised: 0,
+          commitmentText: '2 free cartons in next order',
+        },
+      ],
+    };
+    const sureshFree = answerShopQuestion('What is the Suresh money remaining?', freeSnapshot, 'en-IN');
+    expect(sureshFree).not.toBeNull();
+    expect(sureshFree?.headline).toContain('Balaji Distributors');
+    expect(sureshFree?.spokenText).toContain('2 free cartons');
   });
 });
