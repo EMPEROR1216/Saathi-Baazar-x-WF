@@ -37,7 +37,8 @@ const RECOVERED_CUES =
 const INCIDENT_DECLARATION =
   /\b(damaged?|kharab|kharaab|toot|tut|kam\s+aay|shortage|adjust\s+kar\s+deng|free\s+mileng|bhej\s+dega|pallets?|cartons?|peti|bori|maal|aala\s+hota|kaatla|spending|next\s+month)\b|खराब|फुटल|नुकसान|कमी|माला|देणार|नेक्स्ट\s*ऑर्डर|रुपये|आठशे|हजार|शंभर/i;
 
-const CLAUSE_SPLIT = /\b(?:and|aani|aur)\b|आणि|और|ಮತ್ತು|மற்றும்/i;
+const CLAUSE_SPLIT =
+  /(?<!\d)\.(?!\d)|[?!।;]+|\r?\n+|\b(?:and|aani|aur|also)\b|आणि|और|ಮತ್ತು|மற்றும்/i;
 
 export function isRepeatRequest(rawText: string): boolean {
   return /\b(repeat|say\s+again|pardon|wapas\s+bolo|phir\s+se|parat\s+bola)\b|पुन्हा\s*सांगा|परत\s*बोला|फिर\s*से\s*बोलो|ಮತ್ತೊಮ್ಮೆ\s*ಹೇಳಿ/i.test(

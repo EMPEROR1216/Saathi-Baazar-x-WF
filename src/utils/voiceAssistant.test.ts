@@ -6,6 +6,7 @@ import {
   parseVoiceCommand,
   stripQuestionClauses,
 } from './voiceAssistant';
+import { parseTranscriptToDrafts } from './parser';
 
 describe('voiceAssistant', () => {
   const snapshot = {
@@ -180,5 +181,20 @@ describe('voiceAssistant', () => {
     const moneyQuery = answerShopQuestion('Suresh bhai ka money', snapshot, 'en-IN');
     expect(moneyQuery).not.toBeNull();
     expect(moneyQuery?.headline).toContain('Balaji Distributors');
+
+    const compound =
+      'Ramesh distributors, they have to pay ₹3,000 or ₹4,000. Also what is the Suresh money left?';
+    const ans = answerShopQuestion(compound, snapshot, 'en-IN');
+    expect(ans).not.toBeNull();
+    expect(ans?.headline).toContain('Balaji Distributors');
+    expect(ans?.headline).not.toContain('Ramesh Distributor');
+    expect(ans?.hasFollowUpPromise).toBe(true);
+
+    const stripped = stripQuestionClauses(compound);
+    const drafts = parseTranscriptToDrafts(stripped, DEMO_SUPPLIERS);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0].supplierName).toBe('Sharma Distributor');
+    expect(drafts[0].salespersonName).toBe('Ramesh');
+    expect(drafts[0].amountPromised).toBe('3000');
   });
 });

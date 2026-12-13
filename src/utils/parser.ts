@@ -179,8 +179,9 @@ function normalizeNumbers(text: string): string {
     }
   );
 
-  // Combine `<1..50> हजार` (up to 50,000) and optional trailing `<100..900>`, and strip commas between numbers & units (e.g. `2, cartons` -> `2 cartons`)
+  // Combine `<1..50> हजार` (up to 50,000), strip thousands commas (`3,000` -> `3000`), and strip commas before units (`2, cartons` -> `2 cartons`)
   return wordsNormalized
+    .replace(/(\d),(?=\d{3}\b)/g, '$1')
     .replace(/\b([1-9]|[1-4]\d|50)\s+1000(?:\s+([1-9]00))?\b/g, (_, k, h) =>
       String(Number(k) * 1000 + (h ? Number(h) : 0))
     )
