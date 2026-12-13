@@ -165,6 +165,15 @@ export function HomePage({
             </div>
           )}
         </div>
+
+        {/* Two26-Style Flat Line-Art Kirana Parchee Illustration */}
+        <div className="pt-3 max-w-2xl mx-auto">
+          <img
+            src="/two26-hero.png"
+            alt="Kirana shopkeeper and distributor carrying a parchee scroll"
+            className="w-full h-auto rounded-2xl object-contain"
+          />
+        </div>
       </section>
 
       {/* Signature Two26 Marquee Strip */}
